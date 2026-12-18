@@ -1,0 +1,15 @@
+# 秘密情報（APIキーなど）
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 取得データ・出力
+data/
+output/
+*.sqlite3

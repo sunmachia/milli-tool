@@ -1,0 +1,18 @@
+{
+  "channels": [
+    { "name": "ミリプロ公式", "channel_id": "UCaDO3fGfvXCP8m85ttSlYww", "kind": "official" },
+    { "name": "ミリプロ切り抜き【公式】", "channel_id": "UCzfEOwQSg1OMcwgtV6u1_kA", "kind": "official_clips" },
+    { "name": "甘狼このみ", "channel_id": "UCbntVBSebvO5zT3cQYIxbWQ", "kind": "talent" },
+    { "name": "音ノ乃のの", "channel_id": "UCqe0-vqZwAvZUb22wCMu1fA", "kind": "talent" },
+    { "name": "あくび・でもんすぺーど", "channel_id": "UC5SSy3julTJHzmExQJjLUkw", "kind": "talent" },
+    { "name": "小廻こま", "channel_id": "UC_upTZ0otpptV5KARBsnIPg", "kind": "talent" },
+    { "name": "雨夜リズ", "channel_id": "UCtQwleVyBMjBGNuUQ7a-KYg", "kind": "talent" },
+    { "name": "夕霧レイ", "channel_id": "UCqfXdQpIDb6nuTU_ZXd1NnA", "kind": "talent" },
+    { "name": "虹深°ぬふ", "channel_id": "UCj63OWl-HQ-I6ORzUWF1EDg", "kind": "talent" },
+    { "name": "眠雲ツクリ", "channel_id": "UCekc8SI533NI675r9aCBRcQ", "kind": "talent" },
+    { "name": "ゆらぎゆら", "channel_id": "UCjKPgy9YPt16z8AFMi-TLeA", "kind": "talent" },
+    { "name": "音ノ瀬らこ", "channel_id": "UCH-SLA_jpPhM2lzdZjZDxjQ", "kind": "talent" },
+    { "name": "鹿乃まほろ", "channel_id": "UCShXNLMXCfstmWKH_q86B8w", "kind": "talent" },
+    { "name": "海琳あおい", "channel_id": "UCKCb7zirdauYVUPokYvoNTQ", "kind": "talent" }
+  ]
+}
