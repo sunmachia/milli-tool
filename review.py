@@ -6,6 +6,8 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 
+from review_decisions import load_not_singing
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(BASE_DIR, "data", "milli.db")
 DEFAULT_OUT = os.path.join(BASE_DIR, "output")
@@ -19,10 +21,13 @@ def main():
 
     os.makedirs(args.out, exist_ok=True)
     conn = sqlite3.connect(args.db)
+    manual_not_singing = load_not_singing(conn)
 
     rows = []
 
     def add(priority, category, channel, title, video_id, detail):
+        if video_id in manual_not_singing:
+            return
         rows.append(
             {
                 "priority": priority,
@@ -239,6 +244,7 @@ def main():
         f"- 動画: {total_videos}本（分類済み {classified}本 / 歌唱あり {singing}本）",
         f"- コメント取得済み: {fetched}本 / 曲抽出済み: {extracted}本 / 曲記録: {songs}件",
         f"- 外部セトリで検証済み: {ext_verified}本（外部データあり {ext_videos}本 / 未検証 {ext_unverified}本）",
+        f"- 手動確認済み（歌唱なし）: {len(manual_not_singing)}本を除外",
         f"- 確認項目合計: {len(rows)}件",
         "",
     ]
@@ -327,6 +333,7 @@ def main():
         f"- 作成日時: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         f"- 対象: 2026年動画 {total_videos}本 / 確認項目 **{len(rows)}件**",
         f"- 外部セトリ検証済み: {ext_verified}本（未検証 {ext_unverified}本） / 検証済み動画の確認項目は除外済み",
+        f"- 手動確認済み（歌唱なし）: {len(manual_not_singing)}本を除外",
         f"- 内訳: P1 {priority_counts.get('P1', 0)}件 / P2 {priority_counts.get('P2', 0)}件 / P3 {priority_counts.get('P3', 0)}件",
         "- 使い方: 各項目を確認し、済んだらチェック欄に ☑、判定（歌唱あり／歌唱なし／保留）とメモを記入してください。",
         "- スプレッドシートで使う場合は `manual_review_checklist.csv` をExcelやGoogleスプレッドシートで開いてください。",

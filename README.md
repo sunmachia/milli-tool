@@ -30,9 +30,19 @@ python normalize.py   # 曲名の表記揺れを名寄せして楽曲マスタ�
 python import_external.py          # 外部セトリ（note・ポータル）を照合（dry-run）
 python import_external.py --apply  # 外部セトリをDBへ反映（1トランザクション）
 python normalize.py                # 外部取り込み後の孤立曲整理・最終整合
+python import_review.py data/manual_review/第一回.xlsx          # 手動確認シートを取り込み（dry-run）
+python import_review.py data/manual_review/第一回.xlsx --apply  # 手動確認の判定をDBへ反映
 python report.py      # output/ranking.md とCSVを出力
 python review.py      # 手動確認リストとチェックシートを出力
 ```
+
+## 手動確認チェックシートの取り込み
+
+- `import_review.py` は xlsx / csv のチェックシートを読み、判定欄（`n` / `歌唱なし` 等）とメモ欄を `manual_review_decisions` テーブルへ保存する（既定はdry-run、`--apply`で反映）。
+- `not_singing`（`n` / `no` / `歌唱なし` 等）の動画は `video_classifications` を歌唱なし（`is_singing=0`, `content_type='none'`, `confidence=1.0`）へ更新し、その動画の `song_mentions` を削除する。`review.py` の再出力と `report.py` の集計からも除外する。
+- `singing`（`y` / `歌唱あり` 等）は判定のみ保存する。曲名・時刻のメモをmentionへ追加する処理は別途対応。
+- `保留` は判定を保存するが、チェックシートには残す。
+- 元ファイルは `data/manual_review/` に保管する（`data/` はGit管理外）。xlsxを読むため `openpyxl` を使用する（`requirements.txt` に追加済み）。
 
 ## 外部セトリ（note・うたわくポータル）の取り込み
 
@@ -45,10 +55,10 @@ python review.py      # 手動確認リストとチェックシートを出力
 
 ### 2026-12-19 時点の結果
 
-- DB: 動画2,976本 / 歌唱判定878本 / コメント由来を含む歌唱記録5,906件 / 楽曲1,376曲 / エイリアス2,327件
+- DB: 動画2,976本 / 歌唱判定841本 / コメント由来を含む歌唱記録5,901件 / 楽曲1,376曲 / エイリアス2,327件
 - 外部照合: 289動画（検証済み284 / 空ポータル5）、外部項目6,968件（既存一致6,602 / 不足追加356 / 非楽曲として除外10 / 未解決0・競合0）
-- ランキング: タレント集計1,365曲・5,805イベント（公式・切り抜きは参考枠）
-- 手動確認: 222件→172件（P1 37 / P2 52 / P3 83、検証済み動画と低確信度の解消分を除外）
+- ランキング: タレント集計1,365曲・5,800イベント（公式・切り抜きは参考枠）
+- 手動確認: 第一回の判定で `not_singing` 51動画（チェックシート58行・mention 5件）を除外。残り114件（P1 31 / P2 24 / P3 59、うち空ポータル4本）
 
 ## 主な出力（`output/`）
 

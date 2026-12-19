@@ -6,6 +6,8 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 
+from review_decisions import table_exists
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(BASE_DIR, "data", "milli.db")
 DEFAULT_OUT = os.path.join(BASE_DIR, "output")
@@ -27,6 +29,11 @@ def fetch_ranking(
         QUIZ_FILTER,
         "m.confidence >= 0.5",
     ]
+    if table_exists(conn):
+        conditions.append(
+            "NOT EXISTS (SELECT 1 FROM manual_review_decisions d "
+            "WHERE d.video_id = m.video_id AND d.decision = 'not_singing')"
+        )
     params = list(kinds)
     if content_types:
         joins = " JOIN video_classifications vc ON vc.video_id = m.video_id"
@@ -60,6 +67,12 @@ def fetch_ranking(
 
 
 def fetch_member_ranking(conn):
+    manual_filter = ""
+    if table_exists(conn):
+        manual_filter = (
+            " AND NOT EXISTS (SELECT 1 FROM manual_review_decisions d "
+            "WHERE d.video_id = m.video_id AND d.decision = 'not_singing')"
+        )
     sql = """
         SELECT ch.name, s.canonical_title,
                CASE WHEN s.is_vocaloid = 1
@@ -71,7 +84,7 @@ def fetch_member_ranking(conn):
         JOIN songs s ON s.song_id = m.song_id
         JOIN videos v ON v.video_id = m.video_id
         JOIN channels ch ON ch.channel_id = v.channel_id
-        WHERE ch.kind = 'talent' AND m.confidence >= 0.5 AND """ + QUIZ_FILTER + """
+        WHERE ch.kind = 'talent' AND m.confidence >= 0.5 AND """ + QUIZ_FILTER + manual_filter + """
         GROUP BY ch.channel_id, s.song_id
         ORDER BY ch.name, performances DESC, s.canonical_title
     """
