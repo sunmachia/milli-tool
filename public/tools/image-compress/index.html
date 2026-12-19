@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>画像圧縮・リサイズ — すんすんの作業場</title>
+  <meta name="description" content="画像をブラウザ内で圧縮・リサイズして、WebP / JPEG / PNGで保存できるツールです。" />
+  <meta name="robots" content="index,follow" />
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#fbfaff" />
+  <script src="/assets/js/theme.js"></script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <h1 class="logo">画像圧縮・リサイズ</h1>
+      <p class="tagline">画像を軽く、ちょうどいいサイズに。</p>
+      <nav class="header-nav" aria-label="ページ内メニュー">
+        <a href="/" class="nav-link">← 作業場</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="#howto" class="nav-link">使い方</a>
+        <a href="#about" class="nav-link">このツールについて</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="ダークモードに切り替え">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <span class="theme-toggle-label">ダーク</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="notice">
+      <span class="notice-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>
+      </span>
+      <p class="notice-text">
+        <strong>ブラウザだけで動く画像圧縮・リサイズツールです。</strong> 画像はサーバーに送信されず、すべてお使いの端末内で処理されます。設定を変えると自動で変換し直します。
+      </p>
+    </section>
+
+    <div class="layout">
+      <aside class="panel panel-left">
+        <section class="card" id="select-section">
+          <h2 class="card-title"><span class="card-num">1</span> 画像を選ぶ</h2>
+          <p class="card-desc">圧縮・リサイズしたい画像を選んでください。複数枚まとめて選べます。</p>
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple class="file-input-hidden" />
+            <span class="dropzone-content">
+              <span class="dropzone-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="M21 15l-5-5L5 21"/></svg>
+              </span>
+              <span class="dropzone-text">クリックまたはドラッグ&ドロップ</span>
+              <span class="dropzone-sub">JPG / PNG / WebP 対応・複数選択可</span>
+            </span>
+          </label>
+          <p class="card-note">1度に最大50枚まで選べます。</p>
+          <p class="form-status hidden" id="file-status" role="status"></p>
+        </section>
+
+        <section class="card" id="settings-section">
+          <h2 class="card-title"><span class="card-num">2</span> 設定</h2>
+
+          <div class="setting">
+            <label class="setting-label" for="format">保存形式</label>
+            <select id="format" class="select">
+              <option value="image/webp" selected>WebP - 軽量で高画質（おすすめ）</option>
+              <option value="image/jpeg">JPEG - どこでも開ける定番</option>
+              <option value="image/png">PNG - 可逆圧縮（透過を保持）</option>
+            </select>
+            <p class="setting-desc">透過PNGをJPEGにすると、透明部分は白で塗りつぶされます。</p>
+          </div>
+
+          <div class="setting" id="quality-setting">
+            <label class="setting-label" for="quality">
+              画質
+              <span class="setting-value" id="quality-value">80%</span>
+            </label>
+            <input type="range" id="quality" min="40" max="100" step="5" value="80" class="slider" />
+            <div class="setting-hint">
+              <span>軽い（低画質）</span><span>高画質（重い）</span>
+            </div>
+            <p class="setting-desc" id="quality-desc">80%前後がサイズと画質のバランスに良い目安です。</p>
+          </div>
+
+          <div class="setting">
+            <label class="setting-label" for="resize-mode">リサイズ</label>
+            <select id="resize-mode" class="select">
+              <option value="none" selected>リサイズしない（元のサイズ）</option>
+              <option value="longest">長辺を指定</option>
+              <option value="width">幅を指定</option>
+              <option value="height">高さを指定</option>
+              <option value="percent">縮小率を指定</option>
+            </select>
+
+            <div class="resize-input-wrap hidden" id="resize-px-wrap">
+              <label class="resize-field-label" for="resize-px" id="resize-px-label">長辺 (px)</label>
+              <div class="input-row">
+                <input type="number" id="resize-px" class="input" min="16" max="12000" step="1" value="1920" inputmode="numeric" />
+                <span class="input-unit">px</span>
+              </div>
+            </div>
+
+            <div class="resize-input-wrap hidden" id="resize-percent-wrap">
+              <label class="resize-field-label" for="resize-percent">縮小率 (%)</label>
+              <div class="input-row">
+                <input type="number" id="resize-percent" class="input" min="5" max="100" step="1" value="80" inputmode="numeric" />
+                <span class="input-unit">%</span>
+              </div>
+            </div>
+
+            <label class="toggle resize-toggle" id="no-upscale-wrap">
+              <input type="checkbox" id="no-upscale" checked />
+              <span class="toggle-slider" aria-hidden="true"></span>
+              <span class="toggle-text">元の画像より大きくしない</span>
+            </label>
+            <p class="setting-desc">アスペクト比は自動で維持されます。</p>
+          </div>
+        </section>
+      </aside>
+
+      <section class="panel panel-right">
+        <div class="card results-card">
+          <div class="results-head">
+            <div class="results-title-wrap">
+              <h2 class="card-title"><span class="card-num">3</span> 変換結果</h2>
+              <p class="card-desc summary-text" id="summary-text">まだ画像が選ばれていません</p>
+            </div>
+            <div class="results-actions">
+              <button class="btn btn-ghost btn-sm hidden" id="clear-all" type="button">すべて削除</button>
+              <button class="btn btn-primary btn-sm hidden" id="download-all" type="button">すべて保存</button>
+            </div>
+          </div>
+
+          <div class="empty-state" id="empty-state">
+            <p class="empty-icon" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>
+            </p>
+            <p class="empty-text">ここに変換結果が表示されます</p>
+            <p class="empty-sub">左のエリアに画像を追加してください</p>
+          </div>
+
+          <ul class="result-list hidden" id="result-list"></ul>
+        </div>
+      </section>
+    </div>
+
+    <section class="card howto" id="howto">
+      <h2 class="card-title">使い方</h2>
+      <ol class="howto-list">
+        <li><strong>画像を選ぶ:</strong> 圧縮・リサイズしたい画像を1枚以上追加します。ドラッグ&ドロップでも追加できます。</li>
+        <li><strong>設定を調整:</strong> 保存形式・画質・リサイズサイズを選ぶと、自動で変換し直します。</li>
+        <li><strong>結果を確認:</strong> 元サイズと変換後のサイズ・容量を比較できます。</li>
+        <li><strong>保存:</strong> 各画像の「保存」ボタン、または「すべて保存」でダウンロードします。</li>
+      </ol>
+    </section>
+
+    <section class="card about" id="about">
+      <h2 class="card-title">このツールについて</h2>
+      <p class="card-desc">
+        画像をブラウザ内だけで圧縮・リサイズするシンプルなツールです。アップロード先のサーバーはありません。<br>
+        変換時に位置情報などのメタデータは取り除かれます。PNGの透過はWebP・PNGで保持され、JPEGでは白背景になります。<br>
+        元の画像によっては変換後に容量が大きくなる場合があります。その場合は画質を下げるか、PNGを選んでみてください。
+      </p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-links">
+      <a href="/" class="footer-link">すんすんの作業場</a>
+      <a href="/profile.html" class="footer-link">プロフィール</a>
+    </div>
+    <p>画像圧縮・リサイズ — 画像を軽く、ちょうどいいサイズに。</p>
+    <p class="footer-sub">画像はすべてブラウザ内で処理され、サーバーに送信されることはありません。</p>
+  </footer>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

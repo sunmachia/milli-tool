@@ -3,13 +3,23 @@
 .env.*
 !.env.example
 
+# Cloudflare / Wrangler
+.dev.vars
+.dev.vars.*
+.wrangler/
+node_modules/
+
 # Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 
-# 取得データ・出力
+# 取得データ・出力（millipro 配下を含む）
 data/
 output/
 *.sqlite3
+
+# OS / editor
+.DS_Store
+Thumbs.db
