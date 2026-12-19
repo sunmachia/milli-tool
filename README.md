@@ -27,9 +27,28 @@ python comments.py    # コメントとタイムスタンプを取得（並列�
 python classify.py    # 歌唱コンテンツの有無をGeminiで判定
 python extract.py     # 歌唱動画から曲名・アーティストを抽出
 python normalize.py   # 曲名の表記揺れを名寄せして楽曲マスタへ
+python import_external.py          # 外部セトリ（note・ポータル）を照合（dry-run）
+python import_external.py --apply  # 外部セトリをDBへ反映（1トランザクション）
+python normalize.py                # 外部取り込み後の孤立曲整理・最終整合
 python report.py      # output/ranking.md とCSVを出力
 python review.py      # 手動確認リストとチェックシートを出力
 ```
+
+## 外部セトリ（note・うたわくポータル）の取り込み
+
+- `import_external.py` は `data/external/notes/external_setlists.json` と `data/external/portal/{index.json,details/*.json}` を読み、2026年のDB動画と動画ID・タイムスタンプで照合する（既定はdry-run、`--apply`で反映、`--verbose`で詳細表示）。
+- 動画×情報源の検証状況を `external_setlists`、曲ごとの照合結果を `external_songs` に保存する。同じ入力に対する再実行は冪等。
+- 外部表記の誤りはDBへ持ち込まず、正規タイトルはDB側を優先する。新曲・表記揺れは `import_external.py` の `NEW_SONGS`・`MANUAL_TITLE_TITLES` / `RAW_TITLE_MAP` と `song_aliases` で補正する。
+- `verified=1` の動画は `review.py` の手動確認項目から除外する。空のポータル詳細ページなど検証できない動画は `verified=0` とする。
+- 情報源の期間カバレッジは異なる。ポータル一覧は 2025/11/14〜2026/12/16（2026年269件、うち詳細空5件）。noteは6チャンネル分（全422動画/6,604曲、2024年以降の記事を含む）で、2026年に該当するDB動画は161本。
+- 2026年ポータルに存在するがYouTube側で非公開/削除済み（oEmbedでNot Found）の小廻こま3動画（`IZQFk5a61kA` 2026/01/16・9曲、`tF-l2uMGuhs` 2026/03/04・15曲、`m_ciByRfBWg` 2026/10/29・10曲、計34曲）はDB未収録でランキングに含まれない。
+
+### 2026-12-19 時点の結果
+
+- DB: 動画2,976本 / 歌唱判定878本 / コメント由来を含む歌唱記録5,906件 / 楽曲1,376曲 / エイリアス2,327件
+- 外部照合: 289動画（検証済み284 / 空ポータル5）、外部項目6,968件（既存一致6,602 / 不足追加356 / 非楽曲として除外10 / 未解決0・競合0）
+- ランキング: タレント集計1,365曲・5,805イベント（公式・切り抜きは参考枠）
+- 手動確認: 222件→172件（P1 37 / P2 52 / P3 83、検証済み動画と低確信度の解消分を除外）
 
 ## 主な出力（`output/`）
 

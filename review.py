@@ -52,6 +52,10 @@ def main():
             v.title LIKE '%当てろ%' OR v.title LIKE '%クイズ%'
             OR v.title LIKE '%難読歌詞%' OR v.title LIKE '%テスト%'
         )
+        AND NOT EXISTS (
+            SELECT 1 FROM external_setlists es
+            WHERE es.video_id = v.video_id AND es.verified = 1
+        )
         ORDER BY v.published_at DESC
     """
     for video_id, channel, title, ctype, conf, count in conn.execute(sql):
@@ -83,6 +87,10 @@ def main():
                 )
             )
         )
+        AND NOT EXISTS (
+            SELECT 1 FROM external_setlists es
+            WHERE es.video_id = v.video_id AND es.verified = 1
+        )
         ORDER BY v.published_at DESC
     """
     for video_id, channel, title, conf in conn.execute(sql):
@@ -103,6 +111,14 @@ def main():
         JOIN videos v ON v.video_id = m.video_id
         JOIN channels ch ON ch.channel_id = v.channel_id
         WHERE m.confidence < 0.7
+          AND NOT EXISTS (
+              SELECT 1 FROM external_songs es
+              JOIN external_setlists esl
+                ON esl.video_id = es.video_id AND esl.source = es.source
+              WHERE es.video_id = m.video_id AND esl.verified = 1
+                AND es.import_status IN ('matched', 'missing_added')
+                AND es.matched_song_id = m.song_id
+          )
         ORDER BY m.confidence, v.published_at DESC
     """
     for video_id, channel, title, song, artist, sec, conf, evidence in conn.execute(sql):
@@ -116,6 +132,10 @@ def main():
         JOIN videos v ON v.video_id = f.video_id
         JOIN channels ch ON ch.channel_id = v.channel_id
         WHERE f.status = 'disabled'
+          AND NOT EXISTS (
+              SELECT 1 FROM external_setlists es
+              WHERE es.video_id = v.video_id AND es.verified = 1
+          )
         ORDER BY v.published_at DESC
     """
     for video_id, channel, title in conn.execute(sql):
@@ -133,6 +153,10 @@ def main():
             OR v.title LIKE '%当てろ%' OR v.title LIKE '%テスト%'
             OR v.title LIKE '%オリ曲%' OR lower(v.title) LIKE '%original%'
         )
+          AND NOT EXISTS (
+              SELECT 1 FROM external_setlists es
+              WHERE es.video_id = v.video_id AND es.verified = 1
+          )
         ORDER BY v.published_at DESC
     """
     for video_id, channel, title, ctype, conf in conn.execute(sql):
@@ -152,6 +176,10 @@ def main():
         JOIN videos v ON v.video_id = cl.video_id
         JOIN channels ch ON ch.channel_id = v.channel_id
         WHERE cl.is_singing = 1 AND cl.confidence < 0.7
+          AND NOT EXISTS (
+              SELECT 1 FROM external_setlists es
+              WHERE es.video_id = v.video_id AND es.verified = 1
+          )
         ORDER BY cl.confidence, v.published_at DESC
     """
     for video_id, channel, title, ctype, conf in conn.execute(sql):
@@ -172,6 +200,10 @@ def main():
         JOIN channels ch ON ch.channel_id = v.channel_id
         LEFT JOIN song_extractions e ON e.video_id = v.video_id
         WHERE cl.is_singing = 1 AND (e.video_id IS NULL OR e.status != 'ok')
+          AND NOT EXISTS (
+              SELECT 1 FROM external_setlists es
+              WHERE es.video_id = v.video_id AND es.verified = 1
+          )
         ORDER BY v.published_at DESC
     """
     for video_id, channel, title, status in conn.execute(sql):
@@ -184,6 +216,13 @@ def main():
     extracted = conn.execute("SELECT COUNT(*) FROM song_extractions WHERE status = 'ok'").fetchone()[0]
     fetched = conn.execute("SELECT COUNT(*) FROM comment_fetches").fetchone()[0]
     songs = conn.execute("SELECT COUNT(*) FROM song_mentions").fetchone()[0]
+    ext_videos = conn.execute(
+        "SELECT COUNT(DISTINCT video_id) FROM external_setlists"
+    ).fetchone()[0]
+    ext_verified = conn.execute(
+        "SELECT COUNT(DISTINCT video_id) FROM external_setlists WHERE verified = 1"
+    ).fetchone()[0]
+    ext_unverified = ext_videos - ext_verified
 
     # CSV出力
     csv_path = os.path.join(args.out, "manual_review.csv")
@@ -199,6 +238,7 @@ def main():
         f"- 作成日時: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         f"- 動画: {total_videos}本（分類済み {classified}本 / 歌唱あり {singing}本）",
         f"- コメント取得済み: {fetched}本 / 曲抽出済み: {extracted}本 / 曲記録: {songs}件",
+        f"- 外部セトリで検証済み: {ext_verified}本（外部データあり {ext_videos}本 / 未検証 {ext_unverified}本）",
         f"- 確認項目合計: {len(rows)}件",
         "",
     ]
@@ -286,6 +326,7 @@ def main():
         "",
         f"- 作成日時: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         f"- 対象: 2026年動画 {total_videos}本 / 確認項目 **{len(rows)}件**",
+        f"- 外部セトリ検証済み: {ext_verified}本（未検証 {ext_unverified}本） / 検証済み動画の確認項目は除外済み",
         f"- 内訳: P1 {priority_counts.get('P1', 0)}件 / P2 {priority_counts.get('P2', 0)}件 / P3 {priority_counts.get('P3', 0)}件",
         "- 使い方: 各項目を確認し、済んだらチェック欄に ☑、判定（歌唱あり／歌唱なし／保留）とメモを記入してください。",
         "- スプレッドシートで使う場合は `manual_review_checklist.csv` をExcelやGoogleスプレッドシートで開いてください。",
