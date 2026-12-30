@@ -16,7 +16,7 @@ TALENT_KINDS = ("talent",)
 
 QUIZ_FILTER = (
     "NOT (v.title LIKE '%当てろ%' OR v.title LIKE '%クイズ%' "
-    "OR v.title LIKE '%難読歌詞%')"
+    "OR v.title LIKE '%難読歌詞%' OR v.title LIKE '%テスト%')"
 )
 
 

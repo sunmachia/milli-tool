@@ -210,12 +210,207 @@ MANUAL_OVERRIDES = {
 }
 
 
+# 同一楽曲の重複マスタを統合する（旧 (title, artist) -> 統合先 (title, artist)）。
+# 表記揺れ・別表記・誤ったアーティスト名が付いたレコードを既知の正規レコードへ寄せる。
+MANUAL_SONG_MERGES = [
+    (("gimme gimme", "八王子P × Giga"), ("Gimme×Gimme", "八王子P × Giga")),
+    (("クローバー♧クラブ", "ゆうゆ"), ("クローバー♣クラブ", "ゆうゆ")),
+    (("どっち！？", "音ノ乃のの"), ("どっち？！", "音ノ乃のの")),
+    (("倍々FIGHT!", "CANDY TUNE"), ("倍倍FIGHT!", "CANDY TUNE")),
+    (("妖怪体操第一", "Dream5"), ("ようかい体操第一", "Dream5")),
+    (("小悪魔だって構わない！", "HoneyWorks"), ("小悪魔だってかまわない！", "HoneyWorks")),
+    (("Execution Clap", "TRAP CHICK"), ("処刑拍手 (Execution Clap)", "TRAP CHICK")),
+    (("処刑拍手", "카사네 테토"), ("処刑拍手 (Execution Clap)", "TRAP CHICK")),
+    (("処刑拍手 (Execution Clap)", "카사네 테토"), ("処刑拍手 (Execution Clap)", "TRAP CHICK")),
+    (("mosi?mosi?", None), ("mosi mosi?", "楽音")),
+    (("I LOVE", None), ("I LOVE...", "Official髭男dism")),
+    (("雪！好き！本気マジック", "Mitchie M"), ("好き！雪！本気マジック", "Mitchie M")),
+    (("アイのカタチ", "MISIA"), ("アイノカタチ", "MISIA")),
+    (("津軽海峡冬景色", "石川さゆり"), ("津軽海峡・冬景色", "石川さゆり")),
+]
+
+# 既存曲マスタに不足している曲を手動登録する。
+MANUAL_SONG_ADDS = [
+    ("ちがう!!!", "ダイナミック自演ズ", 1, "ダイナミック自演ズ"),
+]
+
+# 統合前後に行う楽曲マスタの手動補正（旧キー -> 更新項目）
+MANUAL_SONG_UPDATES = [
+    (
+        ("処刑拍手", "TRAP CHICK"),
+        {
+            "canonical_title": "処刑拍手 (Execution Clap)",
+            "is_vocaloid": 1,
+            "vocaloid_producer": "TRAP CHICK",
+        },
+    ),
+    (("mosi mosi?", "音ノ瀬らこ"), {"canonical_artist": "楽音"}),
+    (("デビットビット", "アボカド6"), {"canonical_artist": "アボガド6"}),
+    (
+        ("I LOVE…", None),
+        {"canonical_title": "I LOVE...", "canonical_artist": "Official髭男dism"},
+    ),
+    (
+        ("あいしていたのに", None),
+        {
+            "canonical_artist": "MARETU",
+            "is_vocaloid": 1,
+            "vocaloid_producer": "MARETU",
+        },
+    ),
+    (
+        ("ゴールデンタイムラバー", "スキマスイッチ"),
+        {"canonical_artist": "ポルノグラフィティ"},
+    ),
+    (("PPPP", "TAK"), {"is_vocaloid": 1, "vocaloid_producer": "TAK"}),
+]
+
+# 「A×B」形式のタイトルで1mentionにまとめられた楽曲を個別mentionへ分割する。
+MANUAL_MENTION_SPLITS = {
+    "エンヴィーベイビー×KING": [
+        ("エンヴィーベイビー", "Kanaria"),
+        ("KING", "Kanaria"),
+    ],
+}
+
+# 動画タイトル・歌詞の一部を曲名と誤認したmentionの手動補正。
+# (video_id, 旧title, 旧artist) -> (正しいtitle, 正しいartist)
+MANUAL_MENTION_FIXES = [
+    (("vTLfrRW_A0Y", "月が綺麗ね", None), ("月が綺麗ねと言われたい", "柿崎ユウタ")),
+    (("naqgPDA33qw", "かまって", "HALCALI"), ("おつかれSUMMER", "HALCALI")),
+    (("QAfDvLjz33Y", "大丈V", None), ("おつかれSUMMER", "HALCALI")),
+    (("Kqq5vpku-o0", "罵倒パスカル", None), ("デビットビット", "アボガド6")),
+    (("GOvm2sFV-_Q", "アイのカタチ", None), ("アイノカタチ", "MISIA")),
+    (("GOvm2sFV-_Q", "ジレンマ", None), ("ジレンマ", "DECO*27")),
+    (("sQy-OixJy5Q", "津軽海峡冬景色", None), ("津軽海峡・冬景色", "石川さゆり")),
+]
+
+# タイトル・概要欄の本家リンクから曲名を確認できたがmentionが0件の動画。
+MANUAL_MENTION_ADDS = [
+    {
+        "video_id": "X62oJ88B3lY",
+        "title": "アイロニ",
+        "artist": "すこっぷ",
+        "evidence": (
+            "概要欄の本家 https://youtu.be/clPjNKWe6N0 をoEmbedで確認: "
+            "【初音ミクSoft】アイロニ【オリジナル曲PV付】"
+        ),
+    },
+    {
+        "video_id": "TspWYN9X6rQ",
+        "title": "からくりピエロ",
+        "artist": "40mP",
+        "evidence": (
+            "概要欄のOriginal https://youtu.be/xxFkW3PCT5M をoEmbedで確認: "
+            "【初音ミク(40㍍)】 からくりピエロ Karakuri Pierrot【オリジナル】"
+        ),
+    },
+    {
+        "video_id": "TS8hANHbhDQ",
+        "title": "抜錨",
+        "artist": "ナナホシ管弦楽団",
+        "evidence": (
+            "概要欄の本家 https://youtu.be/C7h6-jU1DCA をoEmbedで確認: "
+            "抜錨 / 巡音ルカ - ナナホシ管弦楽団"
+        ),
+    },
+    # 【令和平成】最強ボカロメドレー！ / 眠雲ツクリ（概要欄の本家リンク8件）
+    {
+        "video_id": "WcRbYtnuMao",
+        "title": "ダイダイダイダイダイキライ",
+        "artist": "雨良",
+        "evidence": "概要欄の本家 https://youtu.be/klIxS5o65C4 をoEmbedで確認",
+    },
+    {
+        "video_id": "WcRbYtnuMao",
+        "title": "千本桜",
+        "artist": "黒うさP",
+        "evidence": "概要欄の本家 https://youtu.be/shs0rAiwsGQ をoEmbedで確認",
+    },
+    {
+        "video_id": "WcRbYtnuMao",
+        "title": "PPPP",
+        "artist": "TAK",
+        "evidence": "概要欄の本家 https://youtu.be/8Cm-7oCq9HA をoEmbedで確認",
+    },
+    {
+        "video_id": "WcRbYtnuMao",
+        "title": "右肩の蝶",
+        "artist": "のりP",
+        "evidence": "概要欄の本家 https://youtu.be/HhOK1-whpsc をoEmbedで確認",
+    },
+    {
+        "video_id": "WcRbYtnuMao",
+        "title": "テレパシ",
+        "artist": "DECO*27",
+        "evidence": "概要欄の本家 https://youtu.be/c56TpxfO9q0 をoEmbedで確認",
+    },
+    {
+        "video_id": "WcRbYtnuMao",
+        "title": "ロミオとシンデレラ",
+        "artist": "doriko",
+        "evidence": "概要欄の本家 https://youtu.be/9HrOqmiEsN8 をoEmbedで確認",
+    },
+    {
+        "video_id": "WcRbYtnuMao",
+        "title": "KING",
+        "artist": "Kanaria",
+        "evidence": "概要欄の本家 https://youtu.be/cm-l2h6GB8Q をoEmbedで確認",
+    },
+    {
+        "video_id": "WcRbYtnuMao",
+        "title": "六兆年と一夜物語",
+        "artist": "kemu",
+        "evidence": "概要欄の本家 https://youtu.be/Om3MTou2kPg をoEmbedで確認",
+    },
+    # 【ボカロ厨集合】難読漢字メドレー歌ってみた！ / 小廻こま（概要欄の本家リンク6件）
+    {
+        "video_id": "MpRPOH2TYKM",
+        "title": "千本桜",
+        "artist": "黒うさP",
+        "evidence": "概要欄の本家 https://youtu.be/shs0rAiwsGQ をoEmbedで確認",
+    },
+    {
+        "video_id": "MpRPOH2TYKM",
+        "title": "妄想感傷代償連盟",
+        "artist": "DECO*27",
+        "evidence": "概要欄の本家 https://youtu.be/8pGRdRhjX3o をoEmbedで確認",
+    },
+    {
+        "video_id": "MpRPOH2TYKM",
+        "title": "裏表ラバーズ",
+        "artist": "wowaka",
+        "evidence": "概要欄の本家 https://youtu.be/b_cuMcDWwsI をoEmbedで確認",
+    },
+    {
+        "video_id": "MpRPOH2TYKM",
+        "title": "トンデモワンダーズ",
+        "artist": "sasakure.UK",
+        "evidence": "概要欄の本家 https://youtu.be/dBQg24mx45Y をoEmbedで確認",
+    },
+    {
+        "video_id": "MpRPOH2TYKM",
+        "title": "アウターサイエンス",
+        "artist": "じん",
+        "evidence": "概要欄の本家 https://youtu.be/HswIHVN5D4o をoEmbedで確認",
+    },
+    {
+        "video_id": "MpRPOH2TYKM",
+        "title": "ちがう!!!",
+        "artist": "ダイナミック自演ズ",
+        "evidence": "概要欄の本家 https://youtu.be/AOvvHI1_5mI をoEmbedで確認",
+    },
+]
+
+
 def cleanup_noise(conn):
     """曲名ではなく動画タイトル等を誤抽出したレコードを除去する。"""
     conn.execute(
         """DELETE FROM song_mentions
            WHERE title LIKE '%歌ってみた%' OR title LIKE '%歌枠%'
-              OR title LIKE '%メドレー%' OR title LIKE '%shorts%'"""
+              OR title LIKE '%メドレー%' OR title LIKE '%shorts%'
+              OR title LIKE '%引いた言葉が%'
+              OR title LIKE '%カラオケボカロランキング%'"""
     )
     conn.execute(
         """DELETE FROM songs WHERE song_id NOT IN (
@@ -224,6 +419,15 @@ def cleanup_noise(conn):
     )
     conn.execute(
         """DELETE FROM song_aliases WHERE song_id NOT IN (SELECT song_id FROM songs)"""
+    )
+    conn.execute(
+        """UPDATE song_extractions
+           SET song_count = (
+               SELECT COUNT(*) FROM song_mentions m WHERE m.video_id = song_extractions.video_id
+           )
+           WHERE song_count != (
+               SELECT COUNT(*) FROM song_mentions m WHERE m.video_id = song_extractions.video_id
+           )"""
     )
 
 
@@ -270,6 +474,244 @@ def apply_overrides(conn):
         )
 
 
+def find_song_id(conn, title, artist):
+    row = conn.execute(
+        """SELECT song_id FROM songs
+           WHERE canonical_title = ? AND COALESCE(canonical_artist, '') = ?""",
+        (title, artist or ""),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def merge_song_ids(conn, source_id, target_id):
+    if source_id == target_id:
+        return False
+    conn.execute(
+        "UPDATE song_mentions SET song_id = ? WHERE song_id = ?",
+        (target_id, source_id),
+    )
+    conn.execute(
+        "UPDATE song_aliases SET song_id = ? WHERE song_id = ?",
+        (target_id, source_id),
+    )
+    conn.execute(
+        "UPDATE external_songs SET matched_song_id = ? WHERE matched_song_id = ?",
+        (target_id, source_id),
+    )
+    conn.execute("DELETE FROM songs WHERE song_id = ?", (source_id,))
+    return True
+
+
+def apply_manual_song_adds(conn):
+    added = 0
+    for title, artist, is_vocaloid, producer in MANUAL_SONG_ADDS:
+        if find_song_id(conn, title, artist) is not None:
+            continue
+        conn.execute(
+            """INSERT INTO songs
+               (canonical_title, canonical_artist, is_vocaloid, vocaloid_producer, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            (title, artist, is_vocaloid, producer, now_iso()),
+        )
+        added += 1
+    return added
+
+
+def apply_manual_song_updates(conn):
+    for (title, artist), updates in MANUAL_SONG_UPDATES:
+        song_id = find_song_id(conn, title, artist)
+        if song_id is None:
+            continue
+        sets = ", ".join(f"{column} = ?" for column in updates)
+        conn.execute(
+            f"UPDATE songs SET {sets} WHERE song_id = ?",
+            [*updates.values(), song_id],
+        )
+
+
+def apply_manual_song_merges(conn):
+    merged = 0
+    for (src_title, src_artist), (dst_title, dst_artist) in MANUAL_SONG_MERGES:
+        source_id = find_song_id(conn, src_title, src_artist)
+        if source_id is None:
+            continue
+        target_id = find_song_id(conn, dst_title, dst_artist)
+        if target_id is None:
+            continue
+        if merge_song_ids(conn, source_id, target_id):
+            merged += 1
+    return merged
+
+
+def apply_manual_mention_fixes(conn):
+    """誤抽出mentionの曲を正しい楽曲マスタへ付け替える。"""
+    fixed = 0
+    for (video_id, old_title, old_artist), (new_title, new_artist) in MANUAL_MENTION_FIXES:
+        target_id = find_song_id(conn, new_title, new_artist)
+        if target_id is None:
+            continue
+        rows = conn.execute(
+            """SELECT id, evidence FROM song_mentions
+               WHERE video_id = ? AND title = ?
+                 AND COALESCE(artist, '') = ?""",
+            (video_id, old_title, old_artist or ""),
+        ).fetchall()
+        for row_id, evidence in rows:
+            note = f"手動補正: {old_title} -> {new_title} / {new_artist}"
+            updated_evidence = f"{evidence or ''} / {note}".strip(" /")[:300]
+            conn.execute(
+                """UPDATE song_mentions
+                   SET title = ?, artist = ?, song_id = ?, source = 'manual_correction',
+                       evidence = ?, confidence = 1.0, model = 'manual-fix'
+                   WHERE id = ?""",
+                (new_title, new_artist, target_id, updated_evidence, row_id),
+            )
+            fixed += 1
+
+    for item in MANUAL_MENTION_ADDS:
+        video_id = item["video_id"]
+        if not conn.execute("SELECT 1 FROM videos WHERE video_id = ?", (video_id,)).fetchone():
+            continue
+        target_id = find_song_id(conn, item["title"], item["artist"])
+        if target_id is None:
+            continue
+        exists = conn.execute(
+            "SELECT 1 FROM song_mentions WHERE video_id = ? AND song_id = ?",
+            (video_id, target_id),
+        ).fetchone()
+        if exists:
+            continue
+        conn.execute(
+            """INSERT INTO song_mentions
+               (video_id, title, artist, timestamp_sec, source, evidence,
+                confidence, model, extracted_at, song_id)
+               VALUES (?, ?, ?, NULL, 'description', ?, 0.95, 'oembed-manual', ?, ?)""",
+            (
+                video_id,
+                item["title"],
+                item["artist"],
+                item["evidence"],
+                now_iso(),
+                target_id,
+            ),
+        )
+        fixed += 1
+    return fixed
+
+
+def split_combined_mentions(conn):
+    """A×Bのような1mentionにまとめられた楽曲を個別mentionへ分割する。"""
+    split_count = 0
+    for combined_title, parts in MANUAL_MENTION_SPLITS.items():
+        targets = []
+        for title, artist in parts:
+            song_id = find_song_id(conn, title, artist)
+            if song_id is None:
+                targets = []
+                break
+            targets.append((song_id, title, artist))
+        combined_id = conn.execute(
+            "SELECT song_id FROM songs WHERE canonical_title = ? "
+            "AND COALESCE(canonical_artist, '') = ''",
+            (combined_title,),
+        ).fetchone()
+        if not targets or combined_id is None:
+            continue
+        combined_id = combined_id[0]
+        rows = conn.execute(
+            """SELECT id, video_id, timestamp_sec, source, evidence,
+                      confidence, model, extracted_at
+               FROM song_mentions WHERE song_id = ?""",
+            (combined_id,),
+        ).fetchall()
+        if len(rows) == 0:
+            continue
+        # 1件目のmentionを1曲目へ付け替え、残りの曲はmentionを複製して追加
+        for row_id, video_id, timestamp_sec, source, evidence, confidence, model, extracted_at in rows:
+            first_id, first_title, first_artist = targets[0]
+            conn.execute(
+                "UPDATE song_mentions SET title = ?, artist = ?, song_id = ? WHERE id = ?",
+                (first_title, first_artist, first_id, row_id),
+            )
+            for song_id, title, artist in targets[1:]:
+                exists = conn.execute(
+                    "SELECT 1 FROM song_mentions WHERE video_id = ? AND song_id = ? LIMIT 1",
+                    (video_id, song_id),
+                ).fetchone()
+                if exists:
+                    continue
+                conn.execute(
+                    """INSERT INTO song_mentions
+                       (video_id, title, artist, timestamp_sec, source, evidence,
+                        confidence, model, extracted_at, song_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        video_id,
+                        title,
+                        artist,
+                        timestamp_sec,
+                        source,
+                        evidence,
+                        confidence,
+                        model,
+                        extracted_at,
+                        song_id,
+                    ),
+                )
+            split_count += 1
+    return split_count
+
+
+def dedupe_untimed_mentions(conn):
+    """同じ動画・同じ曲の時刻なしmentionを整理する。
+
+    時刻ありmentionは別パフォーマンス（同じ曲を複数回歌った等）の可能性があるため残す。
+    時刻なしmentionが時刻ありmentionと重複する場合は時刻なし側だけを削除し、
+    時刻なしmentionだけが複数ある場合は最も信頼できる1件を残す。
+    """
+    rows = conn.execute(
+        """SELECT m.id, m.video_id, m.song_id, m.timestamp_sec, m.confidence,
+                  CASE m.source
+                    WHEN 'manual_review' THEN 0
+                    WHEN 'portal' THEN 1
+                    WHEN 'note' THEN 2
+                    WHEN 'title' THEN 3
+                    WHEN 'description' THEN 4
+                    WHEN 'pinned_comment' THEN 5
+                    WHEN 'comment' THEN 6
+                    ELSE 7
+                  END AS source_rank
+           FROM song_mentions m
+           WHERE m.song_id IS NOT NULL
+           ORDER BY m.video_id, m.song_id, m.id"""
+    ).fetchall()
+    groups = {}
+    for row in rows:
+        groups.setdefault((row[1], row[2]), []).append(row)
+    removed = 0
+    for items in groups.values():
+        timed = [item for item in items if item[3] is not None]
+        untimed = [item for item in items if item[3] is None]
+        if not untimed:
+            continue
+        if timed:
+            to_delete = untimed
+        else:
+            keep = max(
+                untimed,
+                key=lambda item: (
+                    item[4] if item[4] is not None else 0,
+                    -item[5],
+                    -item[0],
+                ),
+            )
+            to_delete = [item for item in untimed if item[0] != keep[0]]
+        for item in to_delete:
+            conn.execute("DELETE FROM song_mentions WHERE id = ?", (item[0],))
+            removed += 1
+    return removed
+
+
 def merge_duplicate_songs(conn):
     """同じ曲名でアーティスト表記だけが違うレコードを統合する。"""
     rows = conn.execute(
@@ -301,16 +743,8 @@ def merge_duplicate_songs(conn):
             )
             if not compatible:
                 continue
-            conn.execute(
-                "UPDATE song_mentions SET song_id = ? WHERE song_id = ?",
-                (target[0], other[0]),
-            )
-            conn.execute(
-                "UPDATE song_aliases SET song_id = ? WHERE song_id = ?",
-                (target[0], other[0]),
-            )
-            conn.execute("DELETE FROM songs WHERE song_id = ?", (other[0],))
-            merged += 1
+            if merge_song_ids(conn, other[0], target[0]):
+                merged += 1
             if not target[2] and other[2]:
                 conn.execute(
                     "UPDATE songs SET canonical_artist = ? WHERE song_id = ?",
@@ -326,6 +760,22 @@ def merge_duplicate_songs(conn):
                 conn.execute(
                     "UPDATE songs SET is_vocaloid = 1 WHERE song_id = ?", (target[0],)
                 )
+    return merged
+
+
+def finalize_db(conn):
+    cleanup_noise(conn)
+    clean_and_fill_songs(conn)
+    apply_overrides(conn)
+    apply_manual_song_adds(conn)
+    apply_manual_song_updates(conn)
+    merged = apply_manual_song_merges(conn)
+    apply_manual_mention_fixes(conn)
+    split_combined_mentions(conn)
+    merged += merge_duplicate_songs(conn)
+    dedupe_untimed_mentions(conn)
+    # 分割・統合で生じた孤立曲や件数ずれを最終整合
+    cleanup_noise(conn)
     return merged
 
 
@@ -369,10 +819,7 @@ def main():
     conn.commit()
 
     if not rows:
-        cleanup_noise(conn)
-        clean_and_fill_songs(conn)
-        apply_overrides(conn)
-        merged = merge_duplicate_songs(conn)
+        merged = finalize_db(conn)
         conn.commit()
         print(f"未正規化の曲はありません。重複統合{merged}件。")
         conn.close()
@@ -439,10 +886,7 @@ def main():
             print(f"[{batch_no}/{len(batches)}] {len(batch)}件 -> 割当{mapped_total}件")
             time.sleep(args.sleep)
     finally:
-        cleanup_noise(conn)
-        clean_and_fill_songs(conn)
-        apply_overrides(conn)
-        merged = merge_duplicate_songs(conn)
+        merged = finalize_db(conn)
         conn.commit()
         song_count = conn.execute("SELECT COUNT(*) FROM songs").fetchone()[0]
         conn.close()

@@ -190,17 +190,21 @@ def process_video(target, api_key, max_comments):
     }
 
 
-def load_targets(conn, refresh, limit):
+def load_targets(conn, refresh, limit, video_ids=None):
     sql = """
         SELECT v.video_id, v.channel_id, v.title, v.description
         FROM videos v
     """
     params = []
+    where = []
     if not refresh:
-        sql += (
-            " LEFT JOIN comment_fetches f ON f.video_id = v.video_id"
-            " WHERE f.video_id IS NULL OR f.status = 'error'"
-        )
+        sql += " LEFT JOIN comment_fetches f ON f.video_id = v.video_id"
+        where.append("(f.video_id IS NULL OR f.status = 'error')")
+    if video_ids:
+        where.append("v.video_id IN (%s)" % ",".join("?" * len(video_ids)))
+        params.extend(video_ids)
+    if where:
+        sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY v.published_at DESC"
     if limit:
         sql += " LIMIT ?"
@@ -214,6 +218,7 @@ def main():
     parser.add_argument("--max-comments", type=int, default=100)
     parser.add_argument("--limit", type=int, default=None, help="テスト用: 処理する動画数の上限")
     parser.add_argument("--refresh", action="store_true", help="取得済み動画も再取得する")
+    parser.add_argument("--video", action="append", help="対象video_idを限定（複数指定可）")
     parser.add_argument("--workers", type=int, default=8, help="並列取得のワーカー数")
     args = parser.parse_args()
 
@@ -223,7 +228,7 @@ def main():
         sys.exit("YOUTUBE_API_KEY が設定されていません。.env を確認してください。")
 
     conn = init_db(args.db)
-    targets = load_targets(conn, args.refresh, args.limit)
+    targets = load_targets(conn, args.refresh, args.limit, args.video)
 
     total_comments = 0
     total_ts = 0

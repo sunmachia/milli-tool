@@ -91,6 +91,7 @@ def collect_channel(youtube, conn, channel, start, max_pages=None):
     pages = 0
     in_range = 0
     new_count = 0
+    updated_count = 0
     oldest = None
 
     while True:
@@ -115,23 +116,49 @@ def collect_channel(youtube, conn, channel, start, max_pages=None):
             if oldest is None or published < oldest:
                 oldest = published
 
+            values = (
+                video_id,
+                channel["channel_id"],
+                snippet.get("title", ""),
+                snippet.get("description", ""),
+                published,
+                snippet.get("liveBroadcastContent"),
+                now_iso(),
+            )
             cur = conn.execute(
                 """INSERT OR IGNORE INTO videos
                    (video_id, channel_id, title, description, published_at,
                     live_broadcast_content, collected_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    video_id,
-                    channel["channel_id"],
-                    snippet.get("title", ""),
-                    snippet.get("description", ""),
-                    published,
-                    snippet.get("liveBroadcastContent"),
-                    now_iso(),
-                ),
+                values,
             )
             if cur.rowcount:
                 new_count += 1
+            else:
+                # 予約投稿のタイトル変更や配信後の概要欄更新を既存行にも反映する。
+                updated = conn.execute(
+                    """UPDATE videos
+                       SET channel_id = ?, title = ?, description = ?, published_at = ?,
+                           live_broadcast_content = ?, collected_at = ?
+                       WHERE video_id = ?
+                         AND (channel_id IS NOT ? OR title IS NOT ? OR description IS NOT ?
+                              OR published_at IS NOT ? OR live_broadcast_content IS NOT ?)""",
+                    (
+                        values[1],
+                        values[2],
+                        values[3],
+                        values[4],
+                        values[5],
+                        values[6],
+                        video_id,
+                        values[1],
+                        values[2],
+                        values[3],
+                        values[4],
+                        values[5],
+                    ),
+                )
+                updated_count += updated.rowcount
 
         conn.commit()
         page_token = resp.get("nextPageToken")
@@ -147,6 +174,7 @@ def collect_channel(youtube, conn, channel, start, max_pages=None):
         "pages": pages,
         "in_range": in_range,
         "new": new_count,
+        "updated": updated_count,
         "oldest": oldest,
     }
 
@@ -169,6 +197,7 @@ def main():
     channels = load_channels(args.channels)
 
     total_new = 0
+    total_updated = 0
     try:
         for channel in channels:
             try:
@@ -177,15 +206,16 @@ def main():
                 print(f"[ERROR] {channel['name']}: {e}")
                 continue
             total_new += result["new"]
+            total_updated += result["updated"]
             print(
                 f"[OK] {result['name']} ({result['api_title']}): "
                 f"{result['pages']}ページ / 対象{result['in_range']}本 / 新規{result['new']}本"
-                f" / 最古 {result['oldest']}"
+                f" / 更新{result['updated']}本 / 最古 {result['oldest']}"
             )
     finally:
         conn.close()
 
-    print(f"完了: 新規 {total_new} 本を {args.db} に保存しました。")
+    print(f"完了: 新規 {total_new} 本 / メタデータ更新 {total_updated} 本を {args.db} に保存しました。")
 
 
 if __name__ == "__main__":

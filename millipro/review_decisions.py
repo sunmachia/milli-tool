@@ -50,3 +50,29 @@ def load_not_singing(conn):
             "WHERE decision = 'not_singing'"
         )
     }
+
+
+def load_reviewed(conn):
+    """手動確認が完了した（歌唱あり・歌唱なし）video_id の集合を返す。"""
+    if not table_exists(conn):
+        return set()
+    return {
+        row[0]
+        for row in conn.execute(
+            "SELECT video_id FROM manual_review_decisions "
+            "WHERE decision IN ('singing', 'not_singing')"
+        )
+    }
+
+
+def load_singing(conn):
+    """手動で「歌唱あり」と判定された video_id の集合を返す。"""
+    if not table_exists(conn):
+        return set()
+    return {
+        row[0]
+        for row in conn.execute(
+            "SELECT video_id FROM manual_review_decisions "
+            "WHERE decision = 'singing'"
+        )
+    }

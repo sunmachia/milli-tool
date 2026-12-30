@@ -100,6 +100,12 @@ NEW_SONGS = [
     {"title": "偏食", "artist": "香椎モイミ", "is_vocaloid": 1, "producer": "香椎モイミ"},
     {"title": "愛してるって？", "artist": "HoneyWorks", "is_vocaloid": 0, "producer": None},
     {"title": "魔笛", "artist": "モーツァルト", "is_vocaloid": 0, "producer": None},
+    {"title": "ALONES", "artist": "Aqua Timez", "is_vocaloid": 0, "producer": None},
+    {"title": "英雄 運命の詩", "artist": "EGOIST", "is_vocaloid": 0, "producer": None},
+    {"title": "過去に囚われている", "artist": "ツユ", "is_vocaloid": 0, "producer": None},
+    {"title": "アサガオの散る頃に", "artist": "じっぷす", "is_vocaloid": 1, "producer": "じっぷす"},
+    {"title": "ハングリーモンスター", "artist": "TOKOTOKO(西沢さんP)", "is_vocaloid": 1, "producer": "TOKOTOKO(西沢さんP)"},
+    {"title": "終焉逃避行", "artist": "柊マグネタイト", "is_vocaloid": 1, "producer": "柊マグネタイト"},
 ]
 
 # 低確信度mentionのうち、ノイズとして削除するもの
@@ -1431,6 +1437,24 @@ def main():
             if verified:
                 stats["verified_videos"] += 1
                 stats["verified_units"] += 1
+                if not info["is_singing"]:
+                    # メタデータだけでは歌唱判定を誤る配信でも、外部セトリが
+                    # 揃っている場合は歌唱動画として扱う（予約投稿・縦型配信など）。
+                    content_type = "karaoke_stream" if "歌枠" in info["title"] else "other_singing"
+                    conn.execute(
+                        """UPDATE video_classifications
+                           SET is_singing = 1, content_type = ?, confidence = 0.95,
+                               reason = ?, model = 'external-setlist', classified_at = ?
+                           WHERE video_id = ?""",
+                        (
+                            content_type,
+                            "note/portalの外部セトリに歌唱曲の記載があるため。",
+                            now,
+                            vid,
+                        ),
+                    )
+                    db_videos[vid]["is_singing"] = 1
+                    stats["classification_updated"] += 1
             # 既存の外部テーブル行をこの動画分だけ置換
             conn.execute("DELETE FROM external_songs WHERE video_id = ?", (vid,))
             conn.execute("DELETE FROM external_setlists WHERE video_id = ?", (vid,))
@@ -1492,30 +1516,6 @@ def main():
                         now,
                     ),
                 )
-
-        # lpD3yTeGWzQ: noteセトリ3曲が実歌唱と確認できたため分類を更新
-        LP_VID = "lpD3yTeGWzQ"
-        if LP_VID in touched_videos:
-            conn.execute(
-                """UPDATE video_classifications
-                   SET is_singing = 1, content_type = 'other_singing', confidence = 0.95,
-                       reason = ?, model = ?, classified_at = ?
-                   WHERE video_id = ?""",
-                (
-                    "noteセトリに歌唱曲3曲の記載があるため。",
-                    "external-setlist",
-                    now,
-                    LP_VID,
-                ),
-            )
-            # extraction行がなければ後段の同期で挿入されるが、明示的にstatus okを用意
-            conn.execute(
-                """INSERT INTO song_extractions (video_id, status, song_count, error, raw_json, extracted_at)
-                   VALUES (?, 'ok', 0, NULL, NULL, ?)
-                   ON CONFLICT(video_id) DO UPDATE SET status = 'ok'""",
-                (LP_VID, now),
-            )
-            stats["classification_updated"] += 1
 
         # song_extractions.song_count を実際のmention数へ同期し、mentionがあるのに
         # 抽出行がない動画には行を挿入する
