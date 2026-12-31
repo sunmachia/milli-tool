@@ -7,3 +7,8 @@
 
 /assets/*
   Cache-Control: public, max-age=3600
+
+/otoshidama/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
