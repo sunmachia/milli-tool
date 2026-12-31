@@ -82,9 +82,7 @@
   var statusEl = document.getElementById("status");
   var storageNote = document.getElementById("storageNote");
   var amountEl = document.getElementById("amount");
-  var messageCard = document.getElementById("messageCard");
   var messageNoEl = document.getElementById("messageNo");
-  var messageTagEl = document.getElementById("messageTag");
   var messageTitleEl = document.getElementById("messageTitle");
   var messageBodyEl = document.getElementById("messageBody");
   var codeEl = document.getElementById("code");
@@ -323,11 +321,8 @@
 
     amountEl.textContent = String(record.amount);
     messageNoEl.textContent = message.no;
-    messageTagEl.textContent = message.tag;
-    messageTagEl.classList.toggle("is-joke", message.tag === "ネタ");
     messageTitleEl.textContent = message.title;
     messageBodyEl.textContent = message.body;
-    messageCard.classList.toggle("is-joke", message.tag === "ネタ");
     codeEl.textContent = record.code;
     storageNote.hidden = !storageFailed;
 
@@ -510,9 +505,8 @@
     var W = 1080;
     var H = 1350;
     var message = MESSAGES[record.messageIndex];
-    var isJoke = message.tag === "ネタ";
-    var accent = isJoke ? "#b07a22" : "#b52b39";
-    var accentDark = isJoke ? "#8b5c16" : "#8e1725";
+    var accent = "#b52b39";
+    var accentDark = "#8e1725";
     var canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
@@ -653,7 +647,7 @@
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
     roundRect(ctx, cardX, cardY, cardW, cardH, 26);
-    ctx.fillStyle = isJoke ? "#fff8ea" : "#fffdf7";
+    ctx.fillStyle = "#fffdf7";
     ctx.fill();
     ctx.restore();
     roundRect(ctx, cardX, cardY, cardW, cardH, 26);
@@ -683,11 +677,7 @@
     ctx.textAlign = "left";
     ctx.fillStyle = "#9a7a4c";
     ctx.font = "700 21px " + sans;
-    ctx.fillText(
-      message.no + " ／ " + (isJoke ? "ちょっとふざけたメッセージ" : "真面目なメッセージ"),
-      innerX,
-      cardY + 56
-    );
+    ctx.fillText(message.no, innerX, cardY + 56);
 
     ctx.fillStyle = accentDark;
     ctx.font = "700 42px " + serif;

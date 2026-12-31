@@ -636,27 +636,12 @@ body.sheet-open {
 .message-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 10px;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: #9a7a4c;
-}
-
-.message-tag {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(142, 23, 37, 0.08);
-  color: var(--red);
-  letter-spacing: 0.04em;
-  font-size: 0.68rem;
-  white-space: nowrap;
-}
-
-.message-tag.is-joke {
-  background: rgba(181, 126, 32, 0.14);
-  color: #7b5518;
 }
 
 .message-title {
@@ -943,14 +928,6 @@ body.sheet-open {
   0% { transform: scale(0.88); opacity: 0.8; }
   70% { transform: scale(1.22); opacity: 0; }
   100% { transform: scale(1.22); opacity: 0; }
-}
-
-.message-card.is-joke {
-  background: linear-gradient(180deg, #fffaf0, #fdf0d6);
-}
-
-.message-card.is-joke::before {
-  background: linear-gradient(90deg, #c48b2f, #f1d38b, #c48b2f);
 }
 
 .result-head .eyebrow {
