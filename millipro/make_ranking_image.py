@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""ランキングCSVから発表用の TOP 10 画像（1920x1080 PNG）を生成する。
+"""ミリプロ人気曲ランキングの発表用画像（1920x1080 PNG）を生成する。
 
-ORBISTA の OGP を参考にした、明るいパステルカラーのポップなデザイン。
-既定では総合ランキングとボカロ曲ランキングの2枚を output/ に出力する。
-右側には各ランキングの TOP10 楽曲に関連する歌唱動画のうち、最も再生数が
-多い動画のサムネイルを掲載する。
+ORBISTA の OGP を参考にした明るいパステル×ポップなデザイン。
+総合ランキングとボカロ曲ランキングの2枚を output/ に出力する。
 
-Pillow で 2 倍サイズに描画してから縮小し、文字や角丸を滑らかにしている。
+- 1位は大きく、2位→3位→4位→5位以降の順にカードサイズを段階的に縮小
+- 5位〜10位は同じサイズのカード（3列×2段）
+- 各曲カードに、その曲の歌唱動画のうち最多再生の動画のサムネイルを掲載
+
+Pillow で2倍サイズに描画してから縮小し、文字や角丸を滑らかにしている。
 フォント（M PLUS Rounded 1c）とサムネイルは初回のみネットワークから取得し、
 output/.cache/ にキャッシュする。
 """
@@ -47,9 +49,9 @@ def hexc(value, alpha=255):
 
 
 INK = hexc("#352b5c")
-INK_SOFT = hexc("#5a4f7d")
-MUTED = hexc("#6b6190")
-FAINT = hexc("#8579ab")
+INK_SOFT = hexc("#574b7c")
+MUTED = hexc("#6f6494")
+FAINT = hexc("#8d82ad")
 WHITE = hexc("#ffffff")
 ACCENT = hexc("#8f7bf0")
 ACCENT_STRONG = hexc("#6a4fd6")
@@ -74,10 +76,43 @@ RAINBOW = (
     (100, 214, 168),
 )
 TITLE_GRADIENT = ((255, 111, 165), (143, 123, 240), (63, 184, 232))
-TOP3_COLORS = {
-    1: {"badge": ((255, 224, 122), (255, 172, 61)), "text": hexc("#5b3b00")},
-    2: {"badge": ((180, 155, 255), (124, 107, 240)), "text": WHITE},
-    3: {"badge": ((255, 159, 196), (255, 111, 165)), "text": WHITE},
+
+# 各順位のアクセント（数字グラデーション・バッジ・ライン）
+RANK_GRADIENTS = {
+    1: ((255, 203, 84), (255, 139, 92)),
+    2: ((180, 155, 255), (124, 107, 240)),
+    3: ((255, 159, 196), (255, 111, 165)),
+    4: ((111, 224, 186), (54, 185, 145)),
+    5: ((121, 205, 245), (63, 166, 232)),
+    6: ((180, 155, 255), (124, 107, 240)),
+    7: ((255, 159, 196), (255, 111, 165)),
+    8: ((255, 210, 122), (255, 166, 77)),
+    9: ((111, 224, 186), (54, 185, 145)),
+    10: ((188, 174, 255), (143, 123, 240)),
+}
+RANK_SOLIDS = {
+    1: hexc("#f09a3e"),
+    2: hexc("#6f5bd8"),
+    3: hexc("#e14f8f"),
+    4: hexc("#2fa982"),
+    5: hexc("#3f9bc9"),
+    6: hexc("#6f5bd8"),
+    7: hexc("#e14f8f"),
+    8: hexc("#e6903f"),
+    9: hexc("#2fa982"),
+    10: hexc("#7c6bd8"),
+}
+RANK_SOFTS = {
+    1: hexc("#fff3d6"),
+    2: hexc("#efeaff"),
+    3: hexc("#ffe9f2"),
+    4: hexc("#e3fbf1"),
+    5: hexc("#e6f5fd"),
+    6: hexc("#efeaff"),
+    7: hexc("#ffe9f2"),
+    8: hexc("#fff3df"),
+    9: hexc("#e3fbf1"),
+    10: hexc("#f0ecff"),
 }
 
 
@@ -107,7 +142,7 @@ def download_file(url, dest, timeout=40):
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "millipro-ranking-image/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "millipro-ranking-image/2.0"})
     with urllib.request.urlopen(req, timeout=timeout) as response, open(tmp, "wb") as f:
         shutil.copyfileobj(response, f)
     os.replace(tmp, dest)
@@ -157,10 +192,7 @@ def ensure_fonts():
             missing = True
         paths[weight] = found
     if missing:
-        fallback = next(
-            (Path(p) for p in FALLBACK_JP_FONTS if Path(p).is_file()),
-            None,
-        )
+        fallback = next((Path(p) for p in FALLBACK_JP_FONTS if Path(p).is_file()), None)
         if fallback is None:
             raise RuntimeError(
                 "日本語フォントが見つかりません。M PLUS Rounded 1c を "
@@ -225,8 +257,7 @@ def rounded_gradient_image(w, h, radius, colors, horizontal=True, outline=None, 
     )
     grad.putalpha(mask)
     if outline is not None:
-        od = ImageDraw.Draw(grad)
-        od.rounded_rectangle(
+        ImageDraw.Draw(grad).rounded_rectangle(
             (0, 0, w - 1, h - 1),
             radius=max(0, int(round(radius))),
             outline=outline,
@@ -250,13 +281,12 @@ def paste_rounded_gradient(
     canvas.alpha_composite(img, (int(round(x * S)), int(round(y * S))))
 
 
-def soft_shadow(canvas, x, y, w, h, radius, color=(90, 62, 160, 46), blur=18, offset=(0, 10)):
+def soft_shadow(canvas, x, y, w, h, radius, color=(90, 62, 160, 42), blur=14, offset=(0, 8)):
     margin = int(round(blur * 3 * S))
     bw = int(round(w * S))
     bh = int(round(h * S))
     layer = Image.new("RGBA", (bw + 2 * margin, bh + 2 * margin), (0, 0, 0, 0))
-    ld = ImageDraw.Draw(layer)
-    ld.rounded_rectangle(
+    ImageDraw.Draw(layer).rounded_rectangle(
         (margin, margin, margin + bw - 1, margin + bh - 1),
         radius=int(round(radius * S)),
         fill=color,
@@ -267,20 +297,18 @@ def soft_shadow(canvas, x, y, w, h, radius, color=(90, 62, 160, 46), blur=18, of
     canvas.alpha_composite(layer, (px, py))
 
 
-def composite_with_shadow(
-    canvas, img, center_x, center_y, shadow_color=(90, 62, 160, 90), blur=10, offset=(0, 7), rotate=0
-):
-    if rotate:
-        img = img.rotate(rotate, resample=Image.Resampling.BICUBIC, expand=True)
-    alpha = img.getchannel("A")
-    shadow_alpha = alpha.point(lambda a: int(a * shadow_color[3] / 255))
-    shadow = Image.new("RGBA", img.size, shadow_color[:3] + (255,))
-    shadow.putalpha(shadow_alpha)
-    shadow = shadow.filter(ImageFilter.GaussianBlur(blur * S))
-    x = int(round(center_x * S - img.width / 2))
-    y = int(round(center_y * S - img.height / 2))
-    canvas.alpha_composite(shadow, (x + int(round(offset[0] * S)), y + int(round(offset[1] * S))))
-    canvas.alpha_composite(img, (x, y))
+def draw_card(canvas, x, y, w, h, radius, fill=WHITE, outline=hexc("#ece3ff"), outline_width=1.8, shadow=True):
+    if shadow:
+        soft_shadow(canvas, x, y, w, h, radius, color=(90, 62, 160, 38), blur=13, offset=(0, 7))
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle(
+        (x * S, y * S, (x + w) * S, (y + h) * S),
+        radius=int(round(radius * S)),
+        fill=fill,
+        outline=outline,
+        width=max(1, int(round(outline_width * S))),
+    )
+    return d
 
 
 # ---------------------------------------------------------------------------
@@ -355,23 +383,74 @@ def wrap_lines(text, size, weight, max_width):
     for token in merged:
         candidate = current + token
         if current and measure(candidate, size, weight) > max_width:
-            lines.append(current)
-            current = token
+            lines.append(current.strip())
+            current = token.lstrip()
         else:
             current = candidate
-    if current:
-        lines.append(current)
+    if current.strip():
+        lines.append(current.strip())
+    if not lines:
+        lines = [text.strip()]
+
+    # 2行に折り返す場合は、文字数・幅がなるべく均等になる位置で改行する
+    if len(lines) == 2:
+        best = None
+        for i in range(1, len(merged)):
+            line1 = "".join(merged[:i]).strip()
+            line2 = "".join(merged[i:]).strip()
+            if not line1 or not line2:
+                continue
+            w1, w2 = measure(line1, size, weight), measure(line2, size, weight)
+            if w1 <= max_width and w2 <= max_width:
+                score = abs(w1 - w2)
+                if best is None or score < best[0]:
+                    best = (score, [line1, line2])
+        if best is not None:
+            lines = best[1]
     return lines
 
 
-def fit_wrapped_lines(text, weight, max_width, max_lines=2, sizes=(28, 26, 24, 22, 20, 19, 18, 17, 16)):
+def fit_wrapped_lines(text, weight, max_width, max_lines=2, sizes=(40, 38, 36, 34, 32, 30, 28, 26, 24, 22)):
     fallback = None
     for size in sizes:
         lines = wrap_lines(text, size, weight, max_width)
         if len(lines) <= max_lines:
             return size, lines
         fallback = (size, lines)
-    return fallback
+    size, lines = fallback
+    # それでも収まらない場合は末尾を省略する
+    extra = "".join(lines[max_lines - 1:])
+    while extra and measure(extra + "…", size, weight) > max_width:
+        extra = extra[:-1]
+    return size, lines[: max_lines - 1] + [extra + "…"]
+
+
+def draw_wrapped(draw, x, center_y, lines, size, fill, weight="bold", align="left", line_gap=0.30):
+    gap = size * line_gap
+    total = len(lines) * size + max(0, len(lines) - 1) * gap
+    first = center_y - total / 2 + size / 2
+    for i, line in enumerate(lines):
+        yy = first + i * (size + gap)
+        if align == "center":
+            draw_text(draw, x, yy, line, size, fill, weight=weight, anchor="mm")
+        else:
+            draw_text(draw, x, yy, line, size, fill, weight=weight, anchor="lm")
+
+
+def draw_rank_number(canvas, draw, x, y_center, rank, size, suffix_size=None, anchor="left", suffix_color=None):
+    if suffix_size is None:
+        suffix_size = max(14, size * 0.28)
+    if suffix_color is None:
+        suffix_color = INK_SOFT
+    number = str(rank)
+    w = measure(number, size, "black")
+    suffix_w = measure("位", suffix_size, "extrabold")
+    total = w + 2 + suffix_w
+    if anchor == "center":
+        x = x - total / 2
+    draw_rich_text_line(canvas, x, y_center, number, size, weight="black", gradient=RANK_GRADIENTS[rank])
+    draw_text(draw, x + w + 3, y_center + size * 0.20, "位", suffix_size, suffix_color, weight="extrabold", anchor="lm")
+    return total
 
 
 # ---------------------------------------------------------------------------
@@ -403,16 +482,20 @@ def draw_sparkle(draw, cx, cy, size, fill, points=4, inner=0.26, rotation=-math.
 
 def draw_circle(draw, cx, cy, radius, fill=None, outline=None, width=1):
     draw.ellipse(
-        (
-            (cx - radius) * S,
-            (cy - radius) * S,
-            (cx + radius) * S,
-            (cy + radius) * S,
-        ),
+        ((cx - radius) * S, (cy - radius) * S, (cx + radius) * S, (cy + radius) * S),
         fill=fill,
         outline=outline,
         width=max(1, int(round(width * S))),
     )
+
+
+def draw_play_icon(draw, cx, cy, size, fill=WHITE):
+    pts = [
+        ((cx - size * 0.30) * S, (cy - size * 0.48) * S),
+        ((cx + size * 0.52) * S, cy * S),
+        ((cx - size * 0.30) * S, (cy + size * 0.48) * S),
+    ]
+    draw.polygon(pts, fill=fill)
 
 
 # ---------------------------------------------------------------------------
@@ -422,16 +505,15 @@ def make_background():
     base = linear_gradient_rgb(
         W * S,
         H * S,
-        [hexc("#fff7ef")[:3], hexc("#fbf2ff")[:3], hexc("#e8f7ff")[:3]],
+        [hexc("#fff8ef")[:3], hexc("#fbf1ff")[:3], hexc("#e8f7ff")[:3]],
         horizontal=False,
     ).convert("RGBA")
 
-    # large dreamy pastel blobs
     blobs = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     bd = ImageDraw.Draw(blobs)
     blob_specs = [
         (-170, -120, 720, 500, (255, 190, 220, 170)),
-        (1310, -200, 2160, 460, (185, 232, 255, 185)),
+        (1230, -200, 2160, 520, (185, 232, 255, 185)),
         (-80, 360, 660, 1040, (255, 243, 185, 150)),
         (1320, 330, 2060, 1060, (224, 212, 255, 175)),
         (560, 760, 1480, 1280, (255, 214, 235, 120)),
@@ -443,11 +525,10 @@ def make_background():
     blobs = blobs.resize((W * S, H * S), Image.Resampling.BICUBIC)
     base = Image.alpha_composite(base, blobs)
 
-    # subtle sunburst rays from the top center (ORBISTA-like festival glow)
     rays = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     rd = ImageDraw.Draw(rays)
-    cx, cy = 960, 60
-    radius = 1450
+    cx, cy = 960, 30
+    radius = 1500
     ray_count = 44
     for i in range(ray_count):
         start = -math.pi * 0.98 + i * (math.pi * 1.96 / ray_count)
@@ -460,7 +541,6 @@ def make_background():
         rd.polygon(pts, fill=(255, 232, 160, 30))
     rays = rays.resize((W * S, H * S), Image.Resampling.BICUBIC)
     base = Image.alpha_composite(base, rays)
-
     return base
 
 
@@ -468,192 +548,109 @@ def draw_bunting(canvas):
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     colors = [(110, 207, 240), (255, 215, 94), (255, 143, 186), (180, 155, 255), (100, 214, 168)]
-    n_flags = 23
+    n_flags = 24
     string_color = hexc("#b9a8ea")
 
     def string_y(x):
         t = x / W
-        return 14 + 22 * math.sin(math.pi * t)
+        return 5 + 17 * math.sin(math.pi * t)
 
-    # string
     pts = [(x * S, string_y(x) * S) for x in range(0, W + 1, 8)]
-    d.line(pts, fill=string_color, width=int(round(2.2 * S)), joint="curve")
+    d.line(pts, fill=string_color, width=int(round(2.0 * S)), joint="curve")
 
-    # small bead circles along the string
     for i in range(n_flags + 1):
         x = W * (i / n_flags)
-        y = string_y(x)
-        r = 3.4
+        y = string_y(x) - 7
+        r = 3.0
         d.ellipse(
-            ((x - r) * S, (y - 10) * S, (x + r) * S, (y - 10 + 2 * r) * S),
+            ((x - r) * S, (y - r) * S, (x + r) * S, (y + r) * S),
             fill=hexc("#fffdf8"),
             outline=colors[i % len(colors)],
-            width=int(round(2 * S)),
+            width=int(round(1.8 * S)),
         )
 
-    # pennants
     for i in range(n_flags):
-        x = W * ((i + 0.5) / n_flags)
-        y = string_y(x)
-        half = 13.5
-        height = 27
-        x1 = (i / n_flags) * W + 8
-        x2 = ((i + 1) / n_flags) * W - 8
+        x1 = (i / n_flags) * W + 9
+        x2 = ((i + 1) / n_flags) * W - 9
+        x = (x1 + x2) / 2
         top_y = string_y((x1 + x2) / 2)
+        height = 22
         d.polygon(
             [(x1 * S, top_y * S), (x2 * S, top_y * S), (x * S, (top_y + height) * S)],
             fill=colors[i % len(colors)],
         )
-        # subtle highlight strip on the left edge
         d.line(
             [(x1 * S, (top_y + 1) * S), (x * S, (top_y + height - 1) * S)],
-            fill=(255, 255, 255, 120),
-            width=int(round(2 * S)),
+            fill=(255, 255, 255, 110),
+            width=int(round(1.8 * S)),
         )
-
     canvas.alpha_composite(layer)
 
 
 def draw_planet(canvas, cx, cy, radius):
-    size_w, size_h = 260, 200
-    layer = Image.new("RGBA", (size_w * S, size_h * S), (0, 0, 0, 0))
-    c = (layer.width / 2, layer.height / 2)
+    size = int(radius * 3.1 * S)
+    layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    c = size / 2
 
     def ring_layer(arc=False):
         ring = Image.new("RGBA", layer.size, (0, 0, 0, 0))
         rd = ImageDraw.Draw(ring)
-        rx, ry = 88 * S, 24 * S
-        box = (c[0] - rx, c[1] - ry, c[0] + rx, c[1] + ry)
+        rx, ry = radius * 2.0 * S, radius * 0.55 * S
+        box = (c - rx, c - ry, c + rx, c + ry)
         if arc:
-            rd.arc(box, start=0, end=180, fill=hexc("#ffd1e8"), width=int(round(4.5 * S)))
+            rd.arc(box, start=0, end=180, fill=hexc("#ffd1e8"), width=int(round(radius * 0.11 * S)))
         else:
-            rd.ellipse(box, outline=hexc("#ffc3e1"), width=int(round(4.5 * S)))
-        return ring.rotate(-22, resample=Image.Resampling.BICUBIC, center=c)
+            rd.ellipse(box, outline=hexc("#ffc3e1"), width=int(round(radius * 0.11 * S)))
+        return ring.rotate(-22, resample=Image.Resampling.BICUBIC, center=(c, c))
 
-    # back ring
-    back = ring_layer(arc=False)
-    layer = Image.alpha_composite(layer, back)
-
-    # planet gradient
+    layer = Image.alpha_composite(layer, ring_layer(False))
     d = radius * 2 * S
     planet = linear_gradient_rgb(
-        d,
-        d,
+        d, d,
         [hexc("#b49bff")[:3], hexc("#d9b8ff")[:3], hexc("#ffb5da")[:3]],
         horizontal=False,
     ).convert("RGBA")
     mask = Image.new("L", (d, d), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, d - 1, d - 1), fill=255)
     planet.putalpha(mask)
-    layer.alpha_composite(planet, (int(c[0] - d / 2), int(c[1] - d / 2)))
+    layer.alpha_composite(planet, (int(c - d / 2), int(c - d / 2)))
 
-    # glossy highlight
     highlight = Image.new("RGBA", layer.size, (0, 0, 0, 0))
     hd = ImageDraw.Draw(highlight)
-    hx = c[0] - radius * 0.32 * S
-    hy = c[1] - radius * 0.34 * S
+    hx = c - radius * 0.32 * S
+    hy = c - radius * 0.34 * S
     hr = radius * 0.34 * S
     hd.ellipse((hx - hr, hy - hr * 0.75, hx + hr, hy + hr * 0.75), fill=(255, 255, 255, 110))
     highlight = highlight.filter(ImageFilter.GaussianBlur(2 * S))
     layer = Image.alpha_composite(layer, highlight)
-
-    # front ring arc
-    front = ring_layer(arc=True)
-    layer = Image.alpha_composite(layer, front)
-
-    layer = layer.rotate(-18, resample=Image.Resampling.BICUBIC, expand=True)
-    px = int(round(cx * S - layer.width / 2))
-    py = int(round(cy * S - layer.height / 2))
-    canvas.alpha_composite(layer, (px, py))
+    layer = Image.alpha_composite(layer, ring_layer(True))
+    layer = layer.rotate(-16, resample=Image.Resampling.BICUBIC, expand=True)
+    canvas.alpha_composite(layer, (int(round(cx * S - layer.width / 2)), int(round(cy * S - layer.height / 2))))
 
 
-def draw_confetti_and_stars(canvas):
-    rng = random.Random(20261230)
+def draw_sky_decor(canvas):
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    palette = [
-        hexc("#ff8fba", 225),
-        hexc("#ffd75e", 235),
-        hexc("#6ecff0", 220),
-        hexc("#b49bff", 220),
-        hexc("#64d6a8", 220),
-        hexc("#ffffff", 235),
-    ]
-
-    # hand-placed sparkles in the header sky
     sparkles = [
-        (902, 58, 9, LEMON),
-        (1070, 152, 6, PINK),
-        (1210, 62, 13, WHITE),
-        (1375, 108, 7, LEMON),
-        (1500, 54, 10, BLUE),
-        (1556, 160, 8, LAVENDER),
-        (812, 158, 7, BLUE),
-        (960, 180, 5, PINK),
-        (1792, 172, 8, LEMON),
-        (1818, 206, 6, MINT),
-        (24, 152, 7, PINK),
-        (38, 182, 5, BLUE),
+        (884, 70, 8.5, LEMON),
+        (1048, 134, 6, PINK),
+        (1218, 78, 11, WHITE),
+        (1330, 42, 7, LEMON),
+        (1358, 148, 6.5, BLUE),
+        (748, 148, 6, BLUE),
+        (918, 146, 5, PINK),
+        (1396, 174, 5, MINT),
+        (14, 120, 5, PINK),
+        (1906, 112, 6, LEMON),
+        (1230, 122, 4.5, LAVENDER),
     ]
     for cx, cy, size, color in sparkles:
         draw_sparkle(d, cx, cy, size, color)
-
-    # confetti pieces in the header band (avoid header text and sticker zones)
-    header_zones = [
-        (40, 36, 820, 202),  # kicker + title + chips
-        (1605, 30, 1815, 202),  # TOP 10 sticker
-    ]
-    placed = 0
-    attempts = 0
-    while placed < 26 and attempts < 800:
-        attempts += 1
-        x = rng.uniform(20, W - 20)
-        y = rng.uniform(28, 198)
-        if any(x1 <= x <= x2 and y1 <= y <= y2 for x1, y1, x2, y2 in header_zones):
-            continue
-        # keep the planet area mostly clear
-        if math.hypot(x - 1845, y - 86) < 80:
-            continue
-        color = rng.choice(palette)
-        kind = rng.choice(["dot", "rect", "ring", "sparkle"])
-        size = rng.uniform(4.5, 9.5)
-        if kind == "dot":
-            draw_circle(d, x, y, size * 0.42, fill=color)
-        elif kind == "ring":
-            draw_circle(d, x, y, size * 0.55, outline=color, width=1.8)
-        elif kind == "sparkle":
-            draw_sparkle(d, x, y, size * 0.95, color)
-        else:
-            angle = rng.uniform(-55, 55)
-            w, h = size * 1.25, size * 0.55
-            cos_a, sin_a = math.cos(math.radians(angle)), math.sin(math.radians(angle))
-            corners = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
-            pts = [
-                ((x + px * cos_a - py * sin_a) * S, (y + px * sin_a + py * cos_a) * S)
-                for px, py in corners
-            ]
-            d.polygon(pts, fill=color)
-        placed += 1
-
-    # a few pieces near the bottom corners around the footer
-    for cx, cy, size, color, kind in [
-        (32, 1040, 11, PINK, "sparkle"),
-        (70, 1062, 5, BLUE, "dot"),
-        (1884, 1040, 10, LEMON, "sparkle"),
-        (1846, 1062, 5, MINT, "dot"),
-        (1600, 1050, 5, LAVENDER, "dot"),
-        (360, 1058, 4, LEMON, "dot"),
-    ]:
-        if kind == "sparkle":
-            draw_sparkle(d, cx, cy, size, color)
-        else:
-            draw_circle(d, cx, cy, size, fill=color)
-
     canvas.alpha_composite(layer)
 
 
 # ---------------------------------------------------------------------------
-# thumbnail loading & polaroid
+# thumbnails
 # ---------------------------------------------------------------------------
 def ensure_thumbnail(video_id):
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
@@ -688,37 +685,83 @@ def center_crop_resize(im, target_w, target_h):
     return im.resize((target_w, target_h), Image.Resampling.LANCZOS)
 
 
-def build_polaroid(thumb_path):
-    """白フチのポラロイド風サムネイルを 2x 解像度で組み立てる。"""
-    frame_w, frame_h = 338, 196
-    pad = 7
-    img_w, img_h = frame_w - pad * 2, 182
-    frame = Image.new("RGBA", (frame_w * S, frame_h * S), (0, 0, 0, 0))
-    fd = ImageDraw.Draw(frame)
-    fd.rounded_rectangle(
-        (0, 0, frame_w * S - 1, frame_h * S - 1),
-        radius=17 * S,
-        fill=WHITE,
-        outline=hexc("#e6dcff"),
-        width=int(round(1.5 * S)),
-    )
+def paste_thumbnail(canvas, video_id, x, y, w, h, radius=14, views=None, play_badge=True):
+    soft_shadow(canvas, x, y, w, h, radius, color=(66, 44, 120, 70), blur=8, offset=(0, 5))
+    path = ensure_thumbnail(video_id)
     try:
-        thumb = Image.open(thumb_path).convert("RGB")
+        im = Image.open(path).convert("RGB")
     except Exception as exc:
-        raise RuntimeError(f"サムネイル画像を開けませんでした: {thumb_path} ({exc})") from exc
-    thumb = center_crop_resize(thumb, img_w * S, img_h * S).convert("RGBA")
-    mask = Image.new("L", thumb.size, 0)
+        raise RuntimeError(f"サムネイル画像を開けませんでした: {path} ({exc})") from exc
+    target_w, target_h = int(round(w * S)), int(round(h * S))
+    im = center_crop_resize(im, target_w, target_h).convert("RGBA")
+    mask = Image.new("L", (target_w, target_h), 0)
     ImageDraw.Draw(mask).rounded_rectangle(
-        (0, 0, thumb.width - 1, thumb.height - 1), radius=11 * S, fill=255
+        (0, 0, target_w - 1, target_h - 1), radius=int(round(radius * S)), fill=255
     )
-    thumb.putalpha(mask)
-    frame.alpha_composite(thumb, (pad * S, pad * S))
-    return frame
+    im.putalpha(mask)
+    canvas.alpha_composite(im, (int(round(x * S)), int(round(y * S))))
+    d = ImageDraw.Draw(canvas)
+    # subtle white frame
+    d.rounded_rectangle(
+        (x * S, y * S, (x + w) * S, (y + h) * S),
+        radius=int(round(radius * S)),
+        outline=(255, 255, 255, 235),
+        width=int(round(2.2 * S)),
+    )
+    if play_badge:
+        r = 12 if w > 300 else (10 if w > 220 else 8)
+        pcx = x + w - r - 8
+        pcy = y + h - r - 8
+        d.ellipse(
+            ((pcx - r) * S, (pcy - r) * S, (pcx + r) * S, (pcy + r) * S),
+            fill=hexc("#ffffff"),
+        )
+        draw_play_icon(d, pcx + r * 0.12, pcy, r * 1.05, fill=RANK_SOLIDS[1])
+    if views is not None:
+        label = f"{views:,}回再生"
+        fs = 14
+        tw = measure(label, fs, "bold")
+        pill_w = 34 + tw + 14
+        pill_h = 30
+        px = x + 12
+        py = y + h - pill_h - 12
+        draw_pill(d, px, py, pill_w, pill_h, hexc("#352b5c"))
+        draw_play_icon(d, px + 17, py + pill_h / 2, 10, fill=LEMON)
+        draw_text(d, px + 29, py + pill_h / 2 - 0.5, label, fs, WHITE, weight="bold", anchor="lm")
 
 
 # ---------------------------------------------------------------------------
 # data
 # ---------------------------------------------------------------------------
+# 各曲の歌唱動画のうち YouTube 再生数が最多の動画（2026-12-31 時点）
+HIGHLIGHTS = {
+    "overall": {
+        "夜明けと蛍": ("ssvo2Umq0sc", 3028065),
+        "IRIS OUT": ("pYOI4d5ZUR0", 1890283),
+        "セレナーデ": ("a1BCSilcj0Y", 1078951),
+        "少女レイ": ("0AW5t8FAsfU", 605997),
+        "ロミオとシンデレラ": ("MxrnywtLkR0", 809212),
+        "ワールドイズマイン": ("OlLjJXMAYoc", 1055769),
+        "天ノ弱": ("CKR3963Qo6U", 1759251),
+        "スピカ": ("zZtNgwfmhWA", 1586687),
+        "プロポーズ": ("MKY_LrGogko", 873066),
+        "怪獣の花唄": ("cphW85uNiuI", 777864),
+    },
+    "vocaloid": {
+        "夜明けと蛍": ("ssvo2Umq0sc", 3028065),
+        "少女レイ": ("0AW5t8FAsfU", 605997),
+        "ロミオとシンデレラ": ("MxrnywtLkR0", 809212),
+        "ワールドイズマイン": ("OlLjJXMAYoc", 1055769),
+        "天ノ弱": ("CKR3963Qo6U", 1759251),
+        "シャルル": ("14aMyqni4zQ", 1241098),
+        "ブリキノダンス": ("FWQfjhxket4", 2739301),
+        "アンノウン・マザーグース": ("Bp3Nvb35nDU", 2174080),
+        "ヒバナ": ("nfc7qZJ4wPo", 7779022),
+        "フォニイ": ("F_Can_Z69AM", 1321190),
+    },
+}
+
+
 def load_ranking(path):
     with open(path, encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -728,6 +771,18 @@ def load_ranking(path):
         row["videos"] = int(row["videos"])
         row["members"] = int(row["members"])
     return rows
+
+
+def attach_highlights(rows, preset_key):
+    mapping = HIGHLIGHTS[preset_key]
+    top = rows[:10]
+    for row in top:
+        if row["song"] not in mapping:
+            raise RuntimeError(
+                f"曲「{row['song']}」の最多再生動画が HIGHLIGHTS[{preset_key!r}] にありません。"
+            )
+        row["video_id"], row["views"] = mapping[row["song"]]
+    return top
 
 
 def read_as_of():
@@ -741,597 +796,335 @@ def read_as_of():
 
 
 # ---------------------------------------------------------------------------
-# header
+# cards
 # ---------------------------------------------------------------------------
-def draw_kicker(canvas, draw, x, y):
-    label = "MILLIPRO 2026 / SINGING RANKING"
-    size = 13
-    tracking = 1.25
-    text_w = measure(label, size, "extrabold", tracking=tracking)
-    h = 32
-    w = 17 * 2 + 7 + 9 + text_w
-    soft_shadow(canvas, x, y, w, h, h / 2, color=(90, 62, 160, 36), blur=8, offset=(0, 4))
-    draw_pill(draw, x, y, w, h, WHITE, outline=hexc("#e9e0ff"), width=1.5)
-    draw_circle(draw, x + 17 + 3.5, y + h / 2, 3.8, fill=PINK)
-    draw_tracked_text(
-        draw,
-        x + 17 + 7 + 9,
-        y + h / 2,
-        label,
-        size,
-        ACCENT_STRONG,
-        weight="extrabold",
-        tracking=tracking,
-    )
-    return w
-
-
-def draw_header_title(canvas, x, y_center, prefix, accent, suffix, size=54):
-    cursor = x
-    w = draw_rich_text_line(canvas, cursor, y_center, prefix, size, weight="extrabold", solid=INK)
-    cursor += w + 16
-    w = draw_rich_text_line(
-        canvas, cursor, y_center, accent, size, weight="extrabold", gradient=TITLE_GRADIENT
-    )
-    cursor += w + 2
-    w = draw_rich_text_line(canvas, cursor, y_center, suffix, size, weight="extrabold", solid=INK)
-    return cursor + w - x
-
-
-def draw_chips(draw, x, y, chips):
-    cursor = x
-    h = 30
-    size = 13.5
-    for chip in chips:
-        label = chip["label"]
-        dot = chip["color"]
-        bg = chip["bg"]
-        text_w = measure(label, size, "bold")
-        w = 14 + 7 + 7 + text_w + 15
-        draw_pill(draw, cursor, y, w, h, bg, outline=hexc("#e6dcff"), width=1.2)
-        draw_circle(draw, cursor + 14 + 3.5, y + h / 2, 3.8, fill=dot)
-        draw_text(draw, cursor + 14 + 7 + 7, y + h / 2 - 0.5, label, size, INK_SOFT, weight="bold")
-        cursor += w + 10
-    return cursor - x
-
-
-def build_top10_sticker():
-    """キラッとした「TOP 10」の星型シール（2x）を作る。"""
-    size = 210
-    img = Image.new("RGBA", (size * S, size * S), (0, 0, 0, 0))
-    cx = cy = size * S / 2
-
-    # outer white border starburst
-    outer_pts = star_points(cx, cy, 93 * S, 86 * S, points=24)
-    ImageDraw.Draw(img).polygon(outer_pts, fill=WHITE)
-
-    # inner gradient starburst
-    grad = linear_gradient_rgb(
-        size * S,
-        size * S,
-        [hexc("#ffe27a")[:3], hexc("#ffd75e")[:3], hexc("#ffb1c8")[:3]],
-        horizontal=False,
-    ).convert("RGBA")
-    mask = Image.new("L", (size * S, size * S), 0)
-    inner_pts = star_points(cx, cy, 86 * S, 79 * S, points=24)
-    ImageDraw.Draw(mask).polygon(inner_pts, fill=255)
-    grad.putalpha(mask)
-    img = Image.alpha_composite(img, grad)
-
-    d = ImageDraw.Draw(img)
-    # little decorative sparkles on the sticker
-    draw_sparkle(d, cx / S - 54, cy / S - 22, 6.5, hexc("#ffffff"))
-    draw_sparkle(d, cx / S + 54, cy / S + 27, 5.5, hexc("#ffffff"))
-    draw_circle(d, cx / S + 46, cy / S - 42, 3.2, fill=hexc("#ffffff"))
-
-    # text
-    draw_text(d, cx / S, cy / S - 20, "TOP", 18, hexc("#5b4388"), weight="extrabold", anchor="mm")
-    draw_text(d, cx / S, cy / S + 15, "10", 47, INK, weight="black", anchor="mm")
-    return img
-
-
-def draw_header(canvas, draw, preset):
-    draw_kicker(canvas, draw, 64, 49)
-
-    title_y = 123
-    draw_header_title(canvas, 66, title_y, "2026年", preset["title_accent"], "ランキング", size=54)
-
-    draw_chips(draw, 64, 162, preset["chips"])
-
-    sticker = build_top10_sticker()
-    composite_with_shadow(
-        canvas,
-        sticker,
-        1704,
-        120,
-        shadow_color=(90, 62, 160, 77),
-        blur=10,
-        offset=(0, 7),
-        rotate=-7,
-    )
-
-
-# ---------------------------------------------------------------------------
-# ranking table
-# ---------------------------------------------------------------------------
-def row_positions():
-    return {
-        "row_x": 80,
-        "row_w": 1340,
-        "rows_top": 270,
-        "row_h": 66,
-        "row_gap": 7,
-        "rank_cx": 124,
-        "song_x": 168,
-        "song_max": 330,
-        "artist_x": 516,
-        "artist_max": 200,
-        "bar_x": 746,
-        "bar_w": 260,
-        "count_right": 1108,
-        "videos_cx": 1208,
-        "members_cx": 1330,
-        "header_y": 250,
-    }
-
-
-def draw_table_header(draw, pos):
-    color = hexc("#8b7fae")
-    size = 13.5
-    y = pos["header_y"]
-    draw_text(draw, pos["rank_cx"], y, "順位", size, color, weight="bold", anchor="mm")
-    draw_text(draw, pos["song_x"], y, "曲名", size, color, weight="bold")
-    draw_text(draw, pos["artist_x"], y, "アーティスト", size, color, weight="bold")
-    draw_text(
-        draw,
-        (pos["bar_x"] + pos["count_right"]) / 2,
-        y,
-        "歌唱回数",
-        size,
-        color,
-        weight="bold",
-        anchor="mm",
-    )
-    draw_text(draw, pos["videos_cx"], y, "動画数", size, color, weight="bold", anchor="mm")
-    draw_text(draw, pos["members_cx"], y, "メンバー数", size, color, weight="bold", anchor="mm")
-
-
-def draw_ranking_rows(canvas, draw, rows, pos):
-    top10 = rows[:10]
-    max_perf = max(r["performances"] for r in top10)
-    row_x, row_w = pos["row_x"], pos["row_w"]
-    row_h, row_gap = pos["row_h"], pos["row_gap"]
-    rows_top = pos["rows_top"]
-
-    for i, row in enumerate(top10):
-        rank = row["rank"]
-        y = rows_top + i * (row_h + row_gap)
-        cy = y + row_h / 2
-
-        if rank == 1:
-            colors = (hexc("#fff4bf")[:3], hexc("#fffbef")[:3])
-            outline = hexc("#ffd75e")
-            fill_mode = "gradient"
-        elif rank == 2:
-            colors = (hexc("#f1ebff")[:3], hexc("#fbfaff")[:3])
-            outline = hexc("#cdbcff")
-            fill_mode = "gradient"
-        elif rank == 3:
-            colors = (hexc("#ffeef6")[:3], hexc("#fffbfd")[:3])
-            outline = hexc("#ffc1dc")
-            fill_mode = "gradient"
-        else:
-            if i % 2 == 0:
-                colors = (hexc("#fbf9ff")[:3], hexc("#fbf9ff")[:3])
-            else:
-                colors = (hexc("#ffffff")[:3], hexc("#ffffff")[:3])
-            outline = hexc("#ece4ff")
-            fill_mode = "solid"
-
-        if fill_mode == "gradient":
-            paste_rounded_gradient(
-                canvas,
-                row_x,
-                y,
-                row_w,
-                row_h,
-                18,
-                colors,
-                horizontal=True,
-                outline=outline,
-                outline_width=1.6,
-            )
-        else:
-            draw.rounded_rectangle(
-                (row_x * S, y * S, (row_x + row_w) * S, (y + row_h) * S),
-                radius=18 * S,
-                fill=colors[0] + (255,),
-                outline=outline,
-                width=int(round(1.4 * S)),
-            )
-
-        # rank badge
-        badge_w, badge_h = 46, 44
-        bx = pos["rank_cx"] - badge_w / 2
-        by = cy - badge_h / 2
-        if rank in TOP3_COLORS:
-            spec = TOP3_COLORS[rank]
-            paste_rounded_gradient(
-                canvas,
-                bx,
-                by,
-                badge_w,
-                badge_h,
-                14,
-                spec["badge"],
-                horizontal=True,
-            )
-            rank_color = spec["text"]
-            rank_weight = "black"
-        else:
-            draw.rounded_rectangle(
-                (bx * S, by * S, (bx + badge_w) * S, (by + badge_h) * S),
-                radius=14 * S,
-                fill=hexc("#efe7ff"),
-                outline=hexc("#e2d6ff"),
-                width=int(round(1.4 * S)),
-            )
-            rank_color = ACCENT_STRONG
-            rank_weight = "extrabold"
-
-        draw_text(draw, pos["rank_cx"], cy + 0.5, str(rank), 21, rank_color, weight=rank_weight, anchor="mm")
-
-        # song & artist
-        draw_text(
-            draw,
-            pos["song_x"],
-            cy - 0.5,
-            row["song"],
-            25,
-            INK,
-            weight="bold",
-            anchor="lm",
-            max_width=pos["song_max"],
-            min_size=17,
-        )
-        draw_text(
-            draw,
-            pos["artist_x"],
-            cy,
-            row["artist"],
-            17,
-            MUTED,
-            weight="medium",
-            anchor="lm",
-            max_width=pos["artist_max"],
-            min_size=13,
-        )
-
-        # progress bar
-        bar_x = pos["bar_x"]
-        bar_w = pos["bar_w"]
-        bar_h = 13
-        draw.rounded_rectangle(
-            (bar_x * S, (cy - bar_h / 2) * S, (bar_x + bar_w) * S, (cy + bar_h / 2) * S),
-            radius=bar_h * S / 2,
-            fill=hexc("#efe9fb"),
-        )
-        fill_w = max(10.0, bar_w * row["performances"] / max_perf)
-        if rank == 1:
-            bar_colors = ((255, 207, 87), (255, 158, 66))
-        elif rank == 2:
-            bar_colors = ((172, 152, 255), (110, 207, 240))
-        elif rank == 3:
-            bar_colors = ((255, 143, 186), (255, 178, 107))
-        else:
-            bar_colors = ((143, 123, 240), (110, 207, 240))
-        paste_rounded_gradient(
-            canvas, bar_x, cy - bar_h / 2, fill_w, bar_h, bar_h / 2, bar_colors, horizontal=True
-        )
-
-        # performance count
-        unit = "回"
-        unit_size = 14
-        unit_w = measure(unit, unit_size, "bold")
-        draw_text(
-            draw,
-            pos["count_right"] - unit_w - 4,
-            cy + 0.5,
-            f"{row['performances']}",
-            27,
-            INK,
-            weight="extrabold",
-            anchor="rm",
-        )
-        draw_text(
-            draw,
-            pos["count_right"],
-            cy + 3,
-            unit,
-            unit_size,
-            MUTED,
-            weight="bold",
-            anchor="rm",
-        )
-
-        # videos / members
-        draw_text(
-            draw,
-            pos["videos_cx"],
-            cy,
-            f"{row['videos']}本",
-            16.5,
-            INK_SOFT,
-            weight="bold",
-            anchor="mm",
-        )
-        draw_text(
-            draw,
-            pos["members_cx"],
-            cy,
-            f"{row['members']}名",
-            16.5,
-            INK_SOFT,
-            weight="bold",
-            anchor="mm",
-        )
-
-
-# ---------------------------------------------------------------------------
-# sidebar (featured video + snapshot)
-# ---------------------------------------------------------------------------
-def draw_sidebar(canvas, draw, featured, rows, x, top, width, featured_h, snapshot_h):
-    gap = 14
-
-    # --- featured panel background ---
-    soft_shadow(canvas, x, top, width, featured_h, 28, color=(90, 62, 160, 26), blur=14, offset=(0, 6))
+def draw_accent_bar(canvas, x, y, w, rank, h=5):
     paste_rounded_gradient(
+        canvas, x, y, w, h, h / 2, RANK_GRADIENTS[rank], horizontal=True
+    )
+
+
+def draw_hero_card(canvas, row, x, y, w, h):
+    rank = row["rank"]
+    d = draw_card(canvas, x, y, w, h, 30, fill=hexc("#fffdfa"), outline=hexc("#f0e2c8"), outline_width=2.2)
+    paste_rounded_gradient(canvas, x + 26, y + 15, w - 52, 6, 3, RAINBOW, horizontal=True)
+
+    paste_thumbnail(
         canvas,
-        x,
-        top,
-        width,
-        featured_h,
-        28,
-        (hexc("#f8f1ff")[:3], hexc("#eaf7ff")[:3]),
-        horizontal=False,
-        outline=hexc("#e6d9ff"),
-        outline_width=2,
+        row["video_id"],
+        x + 20,
+        y + 30,
+        428,
+        241,
+        radius=18,
+        views=row["views"],
+        play_badge=True,
     )
 
-    cx = x + width / 2
-    inner_x = x + 22
-    inner_w = width - 44
+    d = ImageDraw.Draw(canvas)
+    draw_rank_number(canvas, d, x + 26, y + 342, rank, 132, suffix_size=40, suffix_color=INK_SOFT)
 
-    # little corner decorations
-    draw_sparkle(draw, x + width - 26, top + 26, 8, LEMON)
-    draw_sparkle(draw, x + 27, top + 32, 5.5, PINK)
-    # tiny star trio at the bottom edge
-    bottom_star_y = top + featured_h - 26
-    draw_circle(draw, cx - 34, bottom_star_y, 2.6, fill=PINK)
-    draw_sparkle(draw, cx, bottom_star_y, 7.5, LEMON)
-    draw_circle(draw, cx + 34, bottom_star_y, 2.6, fill=BLUE)
-
-    # pill label
-    label = "TOP10楽曲 最多再生動画"
-    label_size = 14
-    label_w = measure(label, label_size, "extrabold")
-    pill_w = 16 * 2 + 10 + 8 + label_w
-    pill_h = 32
-    pill_x = cx - pill_w / 2
-    pill_y = top + 22
-    paste_rounded_gradient(
-        canvas,
-        pill_x,
-        pill_y,
-        pill_w,
-        pill_h,
-        pill_h / 2,
-        ((232, 93, 158), (124, 95, 230)),
-        horizontal=True,
+    # 1位バッジ
+    badge_x, badge_y, badge_w, badge_h = x + 190, y + 306, 248, 82
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle(
+        (badge_x * S, badge_y * S, (badge_x + badge_w) * S, (badge_y + badge_h) * S),
+        radius=24 * S,
+        fill=RANK_SOFTS[rank],
+        outline=hexc("#ffe3a6"),
+        width=int(round(1.6 * S)),
     )
-    draw = ImageDraw.Draw(canvas)
-    # play triangle icon
-    tx = pill_x + 16
-    ty = pill_y + pill_h / 2
-    draw.polygon(
-        [
-            ((tx) * S, (ty - 5.5) * S),
-            ((tx + 9) * S, ty * S),
-            ((tx) * S, (ty + 5.5) * S),
-        ],
-        fill=WHITE,
+    draw_sparkle(d, badge_x + badge_w - 24, badge_y + 23, 9, hexc("#ffc94a"))
+    draw_sparkle(d, badge_x + 24, badge_y + badge_h - 21, 6, hexc("#ff9ec4"))
+    draw_text(
+        d, badge_x + badge_w / 2, badge_y + 27,
+        "ミリプロの歌みたで", 15.5, MUTED, weight="bold", anchor="mm",
     )
     draw_text(
-        draw,
-        tx + 10 + 8,
-        ty - 0.5,
-        label,
-        label_size,
-        WHITE,
-        weight="extrabold",
-        anchor="lm",
+        d, badge_x + badge_w / 2, badge_y + 54,
+        "1番歌われた曲", 22, RANK_SOLIDS[rank], weight="black", anchor="mm",
     )
 
-    # polaroid thumbnail
-    thumb_center_y = top + 182
-    polaroid = build_polaroid(ensure_thumbnail(featured["video_id"]))
-    composite_with_shadow(
-        canvas,
-        polaroid,
-        cx,
-        thumb_center_y,
-        shadow_color=(90, 62, 160, 96),
-        blur=11,
-        offset=(0, 8),
-        rotate=-2.0,
+    # title / artist
+    title_max_w = w - 52
+    title_size, lines = fit_wrapped_lines(
+        row["song"], "extrabold", title_max_w, max_lines=2,
+        sizes=(50, 48, 46, 44, 42, 40, 38, 36, 34, 32, 30),
     )
-    draw = ImageDraw.Draw(canvas)
-
-    # video title (max 2 lines)
-    title_max_width = inner_w
-    title_size, title_lines = fit_wrapped_lines(
-        featured["title"], "bold", title_max_width, max_lines=2, sizes=(28, 26, 24, 22, 21, 20, 19, 18, 17, 16)
-    )
-    title_block_center = top + 338
-    line_gap = title_size * 0.34
-    total_h = len(title_lines) * title_size + (len(title_lines) - 1) * line_gap
-    first_y = title_block_center - total_h / 2 + title_size / 2
-    for i, line in enumerate(title_lines):
-        draw_text(
-            draw,
-            cx,
-            first_y + i * (title_size + line_gap),
-            line,
-            title_size,
-            INK,
-            weight="bold",
-            anchor="mm",
-        )
-
-    # subtitle / channel
+    draw_wrapped(d, x + 26, y + 454, lines, title_size, INK, weight="extrabold", align="left")
     draw_text(
-        draw,
-        cx,
-        title_block_center + 44,
-        featured["subtitle"],
-        15,
-        MUTED,
-        weight="bold",
-        anchor="mm",
-        max_width=inner_w,
-        min_size=12,
+        d, x + 26, y + 514, row["artist"], 23, MUTED, weight="bold",
+        anchor="lm", max_width=title_max_w, min_size=16,
     )
 
-    # views bubble
-    bubble_y = title_block_center + 62
-    bubble_h = 72
-    soft_shadow(canvas, inner_x, bubble_y, inner_w, bubble_h, 18, color=(90, 62, 160, 26), blur=10, offset=(0, 5))
-    draw.rounded_rectangle(
-        (
-            inner_x * S,
-            bubble_y * S,
-            (inner_x + inner_w) * S,
-            (bubble_y + bubble_h) * S,
-        ),
-        radius=18 * S,
-        fill=WHITE,
-        outline=hexc("#ebe1ff"),
-        width=int(round(1.4 * S)),
-    )
-    # play circle
-    pcx = inner_x + 38
-    pcy = bubble_y + bubble_h / 2
-    paste_rounded_gradient(
-        canvas, pcx - 21, pcy - 21, 42, 42, 21, ((255, 111, 165), (143, 123, 240)), horizontal=True
-    )
-    draw = ImageDraw.Draw(canvas)
-    draw.polygon(
-        [
-            ((pcx - 4) * S, (pcy - 7.5) * S),
-            ((pcx + 8) * S, pcy * S),
-            ((pcx - 4) * S, (pcy + 7.5) * S),
-        ],
-        fill=WHITE,
-    )
-    # views text
-    tx = inner_x + 70
-    draw_text(
-        draw,
-        tx,
-        bubble_y + 22,
-        "YouTube 再生数",
-        11.5,
-        FAINT,
-        weight="bold",
-        anchor="lm",
-    )
-    views_str = f"{featured['views']:,}"
-    draw_text(
-        draw,
-        tx,
-        bubble_y + 46,
-        views_str,
-        25,
-        INK,
-        weight="extrabold",
-        anchor="lm",
-    )
-    draw_text(
-        draw,
-        tx + measure(views_str, 25, "extrabold") + 5,
-        bubble_y + 50,
-        "回再生",
-        12.5,
-        MUTED,
-        weight="bold",
-        anchor="lm",
+    # divider
+    d.line(
+        [((x + 26) * S, (y + 538) * S), ((x + w - 26) * S, (y + 538) * S)],
+        fill=hexc("#ece4fb"), width=int(round(1.4 * S)),
     )
 
-    # --- snapshot panel ---
-    snap_y = top + featured_h + gap
-    soft_shadow(canvas, x, snap_y, width, snapshot_h, 26, color=(90, 62, 160, 26), blur=12, offset=(0, 6))
-    paste_rounded_gradient(
-        canvas,
-        x,
-        snap_y,
-        width,
-        snapshot_h,
-        26,
-        (hexc("#fff6c4")[:3], hexc("#ffe8f2")[:3], hexc("#e8f2ff")[:3]),
-        horizontal=True,
-        outline=hexc("#f0e3ff"),
-        outline_width=2,
-    )
-    draw = ImageDraw.Draw(canvas)
-    draw_sparkle(draw, x + 24, snap_y + 24, 7, WHITE)
-    draw_sparkle(draw, x + width - 26, snap_y + 34, 5.5, WHITE)
-    draw_tracked_text(
-        draw,
-        cx,
-        snap_y + 30,
-        "RANKING SNAPSHOT",
-        10.5,
-        hexc("#7a5bc7"),
-        weight="extrabold",
-        tracking=1.5,
-        align="center",
-    )
-
+    # stats
     stats = [
-        (f"{len(rows):,}", "楽曲"),
-        (f"{sum(r['performances'] for r in rows):,}", "歌唱イベント"),
-        ("12", "メンバー"),
+        (f"{row['performances']}回", "歌唱回数", hexc("#ffeef6")),
+        (f"{row['members']}人", "歌ったメンバー", hexc("#eef0ff")),
+        (f"{row['videos']}本", "歌唱動画", hexc("#e6fbf3")),
     ]
-    col_w = width / 3
-    for idx, (value, label) in enumerate(stats):
-        col_cx = x + col_w * (idx + 0.5)
-        draw_text(draw, col_cx, snap_y + 84, value, 26, INK, weight="black", anchor="mm")
-        draw_text(draw, col_cx, snap_y + 113, label, 11.5, MUTED, weight="bold", anchor="mm")
-        if idx < 2:
-            line_x = x + col_w * (idx + 1)
-            draw.line(
-                [(line_x * S, (snap_y + 68) * S), (line_x * S, (snap_y + 122) * S)],
-                fill=hexc("#dccdf1"),
-                width=int(round(1.4 * S)),
-            )
+    gap = 10
+    bw = (title_max_w - gap * 2) / 3
+    by = y + 552
+    bh = 96
+    for i, (value, label, bg) in enumerate(stats):
+        bx = x + 26 + i * (bw + gap)
+        d.rounded_rectangle(
+            (bx * S, by * S, (bx + bw) * S, (by + bh) * S),
+            radius=18 * S,
+            fill=bg,
+            outline=hexc("#f1e8fb"),
+            width=int(round(1.2 * S)),
+        )
+        draw_text(d, bx + bw / 2, by + 34, value, 31, INK, weight="black", anchor="mm")
+        draw_text(d, bx + bw / 2, by + 70, label, 12.5, MUTED, weight="bold", anchor="mm")
 
-    # small date/condition strip
-    draw.line(
-        [(inner_x * S, (snap_y + 138) * S), ((inner_x + inner_w) * S, (snap_y + 138) * S)],
-        fill=hexc("#e6d6f5"),
+    # info panel
+    px, py, pw, ph = x + 20, y + 664, w - 40, 196
+    paste_rounded_gradient(
+        canvas, px, py, pw, ph, 22,
+        (hexc("#f8f2ff")[:3], hexc("#eaf7ff")[:3]),
+        horizontal=True, outline=hexc("#e6d9fa"), outline_width=1.6,
+    )
+    d = ImageDraw.Draw(canvas)
+    draw_sparkle(d, px + pw - 26, py + 26, 8, WHITE)
+    draw_sparkle(d, px + pw - 44, py + 42, 5, LEMON)
+    draw_tracked_text(d, px + 22, py + 28, "ABOUT THIS RANKING", 10.5, hexc("#7a5bc7"), weight="extrabold", tracking=1.4)
+    rows_info = [
+        ("対象", "ミリプロ タレント12チャンネル"),
+        ("抽出", "歌唱判定 信頼度 0.5 以上"),
+        ("除外", "クイズ・テスト系動画"),
+        ("期間", "2026.01.01 – 12.30"),
+    ]
+    for i, (label, value) in enumerate(rows_info):
+        ry = py + 68 + i * 32
+        draw_text(d, px + 24, ry, label, 12.5, ACCENT_STRONG, weight="extrabold", anchor="lm")
+        draw_text(d, px + 72, ry, value, 15, INK, weight="bold", anchor="lm", max_width=pw - 96, min_size=12)
+
+
+def draw_wide_card(canvas, row, x, y, w, h, rank, thumb_w, thumb_h, number_size, title_sizes, max_lines=2):
+    d = draw_card(canvas, x, y, w, h, 26, outline=hexc("#ece3ff"))
+    draw_accent_bar(canvas, x + 22, y + 12, w - 44, rank, h=5)
+
+    if rank == 2:
+        thumb_x, thumb_y = x + 18, y + (h - thumb_h) / 2
+        text_x = thumb_x + thumb_w + 18
+        pad_r = 18
+    else:
+        thumb_x, thumb_y = x + 16, y + (h - thumb_h) / 2
+        text_x = thumb_x + thumb_w + 14
+        pad_r = 16
+    paste_thumbnail(canvas, row["video_id"], thumb_x, thumb_y, thumb_w, thumb_h, radius=16)
+
+    d = ImageDraw.Draw(canvas)
+    text_w = x + w - pad_r - text_x
+    rank_y = y + (72 if rank == 2 else 64)
+    draw_rank_number(canvas, d, text_x, rank_y, rank, number_size, suffix_size=max(18, number_size * 0.27))
+    d = ImageDraw.Draw(canvas)
+
+    title_center = y + 176
+    title_size, lines = fit_wrapped_lines(
+        row["song"], "extrabold", text_w, max_lines=max_lines,
+        sizes=title_sizes,
+    )
+    draw_wrapped(d, text_x, title_center, lines, title_size, INK, weight="extrabold", align="left")
+    draw_text(
+        d, text_x, y + 242, row["artist"], 18.5 if rank == 2 else 16.5, MUTED,
+        weight="bold", anchor="lm", max_width=text_w, min_size=12,
+    )
+
+    # stats box
+    box_y = y + h - 16 - 54
+    box_h = 54
+    d.rounded_rectangle(
+        (text_x * S, box_y * S, (text_x + text_w) * S, (box_y + box_h) * S),
+        radius=16 * S,
+        fill=RANK_SOFTS[rank],
+        outline=hexc("#efe6fb"),
         width=int(round(1.2 * S)),
     )
     draw_text(
-        draw,
-        cx,
-        snap_y + 164,
-        "2026.01.01 – 12.30 ／ 抽出信頼度 0.5 以上",
-        11.5,
-        MUTED,
-        weight="bold",
-        anchor="mm",
-        max_width=inner_w,
-        min_size=10,
+        d, text_x + 12, box_y + box_h / 2, f"{row['performances']}回歌唱",
+        17.5 if rank == 2 else 15.5, RANK_SOLIDS[rank], weight="extrabold", anchor="lm",
+    )
+    draw_text(
+        d, text_x + text_w - 12, box_y + box_h / 2, f"{row['members']}人",
+        14 if rank == 2 else 12.5, MUTED, weight="bold", anchor="rm",
+    )
+
+
+def draw_fourth_card(canvas, row, x, y, w, h):
+    rank = row["rank"]
+    d = draw_card(canvas, x, y, w, h, 24, outline=hexc("#e5f5ef"))
+    draw_accent_bar(canvas, x + 20, y + 11, w - 40, rank, h=5)
+
+    paste_thumbnail(canvas, row["video_id"], x + 16, y + 20, w - 32, 161, radius=15)
+
+    d = ImageDraw.Draw(canvas)
+    draw_rank_number(canvas, d, x + 18, y + 207, rank, 47, suffix_size=17)
+    d = ImageDraw.Draw(canvas)
+
+    title_w = w - 36
+    title_size, lines = fit_wrapped_lines(
+        row["song"], "extrabold", title_w, max_lines=2,
+        sizes=(27, 26, 25, 24, 23, 22, 21, 20, 19, 18),
+    )
+    draw_wrapped(d, x + 18, y + 257, lines, title_size, INK, weight="extrabold", align="left")
+    draw_text(
+        d, x + 18, y + 300, row["artist"], 14.5, MUTED, weight="bold",
+        anchor="lm", max_width=title_w, min_size=11,
+    )
+
+    box_x, box_y, box_w, box_h = x + 16, y + 314, w - 32, 28
+    d.rounded_rectangle(
+        (box_x * S, box_y * S, (box_x + box_w) * S, (box_y + box_h) * S),
+        radius=14 * S,
+        fill=RANK_SOFTS[rank],
+        outline=hexc("#efe6fb"),
+        width=int(round(1.0 * S)),
+    )
+    draw_text(
+        d, box_x + 11, box_y + box_h / 2, f"{row['performances']}回歌唱",
+        14.5, RANK_SOLIDS[rank], weight="extrabold", anchor="lm",
+    )
+    draw_text(
+        d, box_x + box_w - 11, box_y + box_h / 2, f"{row['members']}人",
+        12.5, MUTED, weight="bold", anchor="rm",
+    )
+
+
+def draw_small_card(canvas, row, x, y, w, h, max_performances):
+    rank = row["rank"]
+    d = draw_card(canvas, x, y, w, h, 22, outline=hexc("#ece3ff"))
+    draw_accent_bar(canvas, x + 18, y + 10, w - 36, rank, h=4)
+
+    paste_thumbnail(canvas, row["video_id"], x + 14, y + 63, 214, 120, radius=14)
+
+    text_x = x + 241
+    text_w = x + w - 14 - text_x
+    d = ImageDraw.Draw(canvas)
+    draw_rank_number(canvas, d, text_x, y + 47, rank, 48, suffix_size=18)
+    d = ImageDraw.Draw(canvas)
+
+    title_size, lines = fit_wrapped_lines(
+        row["song"], "extrabold", text_w, max_lines=2,
+        sizes=(25, 24, 23, 22, 21, 20, 19, 18, 17, 16),
+    )
+    draw_wrapped(d, text_x, y + 107, lines, title_size, INK, weight="extrabold", align="left")
+    draw_text(
+        d, text_x, y + 146, row["artist"], 14.5, MUTED, weight="bold",
+        anchor="lm", max_width=text_w, min_size=10,
+    )
+
+    draw_text(
+        d, text_x, y + 171, f"{row['performances']}回歌唱",
+        14, RANK_SOLIDS[rank], weight="extrabold", anchor="lm",
+    )
+    draw_text(
+        d, text_x + text_w, y + 171, f"{row['members']}人",
+        13, MUTED, weight="bold", anchor="rm",
+    )
+
+    # performance bar
+    track_x, track_y, track_w, track_h = text_x, y + 198, text_w, 7
+    d.rounded_rectangle(
+        (track_x * S, track_y * S, (track_x + track_w) * S, (track_y + track_h) * S),
+        radius=track_h * S / 2,
+        fill=hexc("#f1eafb"),
+    )
+    ratio = max(0.0, min(1.0, row["performances"] / max(1, max_performances)))
+    fill_w = max(12, track_w * ratio)
+    fill_img = rounded_gradient_image(
+        int(round(fill_w * S)), int(round(track_h * S)), track_h * S / 2,
+        RANK_GRADIENTS[rank], horizontal=True,
+    )
+    canvas.alpha_composite(fill_img, (int(round(track_x * S)), int(round(track_y * S))))
+
+
+# ---------------------------------------------------------------------------
+# header & footer
+# ---------------------------------------------------------------------------
+def draw_header(canvas, draw, preset, rows, as_of):
+    # kicker
+    kicker = "MILLIPRO 2026 / SINGING RANKING"
+    ksize = 11.5
+    ktrack = 1.15
+    kw = measure(kicker, ksize, "extrabold", tracking=ktrack)
+    kx, ky, kh = 30, 48, 26
+    kw_box = 14 * 2 + 7 + 7 + kw
+    soft_shadow(canvas, kx, ky, kw_box, kh, kh / 2, color=(90, 62, 160, 32), blur=6, offset=(0, 3))
+    draw_pill(draw, kx, ky, kw_box, kh, WHITE, outline=hexc("#e9e0ff"), width=1.4)
+    draw_circle(draw, kx + 14 + 3.2, ky + kh / 2, 3.4, fill=PINK)
+    draw_tracked_text(draw, kx + 14 + 6.4 + 7, ky + kh / 2, kicker, ksize, ACCENT_STRONG, weight="extrabold", tracking=ktrack)
+
+    # main title: ミリプロ人気曲ランキング
+    title_y = 104
+    cursor = 30
+    w = draw_rich_text_line(canvas, cursor, title_y, "ミリプロ", 54, weight="extrabold", solid=INK)
+    cursor += w + 4
+    w = draw_rich_text_line(canvas, cursor, title_y, "人気曲", 54, weight="extrabold", gradient=TITLE_GRADIENT)
+    cursor += w + 4
+    draw_rich_text_line(canvas, cursor, title_y, "ランキング", 54, weight="extrabold", solid=INK)
+    draw = ImageDraw.Draw(canvas)
+
+    # subtitle: ミリプロの歌みたで1番歌われた曲 TOP10
+    sub_y = 147
+    cursor = 32
+    w = draw_rich_text_line(canvas, cursor, sub_y, "ミリプロの歌みたで", 19, weight="bold", solid=INK_SOFT)
+    cursor += w + 2
+    w = draw_rich_text_line(
+        canvas, cursor, sub_y, preset["subtitle_mid"], 21, weight="extrabold",
+        gradient=(PINK_DEEP, ACCENT_STRONG),
+    )
+    cursor += w + 8
+    draw_rich_text_line(canvas, cursor, sub_y, "TOP 10", 21, weight="extrabold", solid=INK)
+    draw = ImageDraw.Draw(canvas)
+
+    # right summary card
+    cx, cy, cw, ch = 1408, 48, 488, 108
+    d = draw_card(canvas, cx, cy, cw, ch, 26, fill=WHITE, outline=hexc("#eadfff"), outline_width=1.8, shadow=True)
+    # category block
+    bx, by, bw, bh = cx + 12, cy + 12, 178, ch - 24
+    paste_rounded_gradient(canvas, bx, by, bw, bh, 20, preset["category_gradient"], horizontal=True)
+    d = ImageDraw.Draw(canvas)
+    draw_sparkle(d, bx + bw - 22, by + 20, 6.5, WHITE)
+    draw_text(d, bx + bw / 2, by + 24, "RANKING", 10.5, hexc("#fff4fb"), weight="extrabold", anchor="mm", max_width=bw - 20)
+    draw_text(d, bx + bw / 2, by + 46, preset["category_top"], 19.5, WHITE, weight="extrabold", anchor="mm", max_width=bw - 18, min_size=14)
+    draw_text(d, bx + bw / 2, by + 72, preset["category_bottom"], 22, WHITE, weight="black", anchor="mm")
+
+    # snapshot stats
+    sx = bx + bw + 16
+    sw = cx + cw - 16 - sx
+    total_perf = sum(r["performances"] for r in rows)
+    draw_text(
+        d, sx, cy + 30, f"{len(rows):,}曲 / {total_perf:,}回歌唱",
+        18, INK, weight="extrabold", anchor="lm", max_width=sw, min_size=12,
+    )
+    draw_text(
+        d, sx, cy + 57, f"{preset['members']}人の歌みたから集計",
+        14.5, MUTED, weight="bold", anchor="lm", max_width=sw, min_size=11,
+    )
+    draw_text(
+        d, sx, cy + 81, "2026.01.01 – 12.30 時点",
+        12.5, FAINT, weight="bold", anchor="lm", max_width=sw, min_size=10,
+    )
+    return ImageDraw.Draw(canvas)
+
+
+def draw_footer(canvas, draw, preset, as_of):
+    y = 1067
+    draw_text(
+        draw, 24, y, preset["footer_left"], 11.5, hexc("#7a6f9c"), weight="bold",
+        anchor="lm", max_width=1430, min_size=9.5,
+    )
+    draw_text(
+        draw, 1896, y, f"集計時点: {as_of}", 11.5, hexc("#7a6f9c"), weight="bold", anchor="rm",
     )
 
 
@@ -1340,90 +1133,47 @@ def draw_sidebar(canvas, draw, featured, rows, x, top, width, featured_h, snapsh
 # ---------------------------------------------------------------------------
 def render_ranking(output_path, preset, rows, as_of):
     canvas = make_background()
-
-    # sky decorations (behind everything else)
-    draw_planet(canvas, 1847, 86, 43)
+    draw_planet(canvas, 1300, 94, 33)
     draw_bunting(canvas)
-    draw_confetti_and_stars(canvas)
-
-    # header
-    draw = ImageDraw.Draw(canvas)
-    draw_header(canvas, draw, preset)
-
-    # main white card
-    card_x, card_y, card_w, card_h = 48, 210, 1824, 816
-    soft_shadow(canvas, card_x, card_y, card_w, card_h, 34, color=(90, 62, 160, 54), blur=24, offset=(0, 16))
-    canvas_draw = ImageDraw.Draw(canvas)
-    canvas_draw.rounded_rectangle(
-        (
-            card_x * S,
-            card_y * S,
-            (card_x + card_w) * S,
-            (card_y + card_h) * S,
-        ),
-        radius=34 * S,
-        fill=WHITE,
-        outline=hexc("#eee5ff"),
-        width=int(round(1.6 * S)),
-    )
-
-    # rainbow accent line near the top of the card
-    paste_rounded_gradient(
-        canvas,
-        card_x + 36,
-        card_y + 13,
-        card_w - 72,
-        6,
-        3,
-        RAINBOW,
-        horizontal=True,
-    )
+    draw_sky_decor(canvas)
 
     draw = ImageDraw.Draw(canvas)
-    pos = row_positions()
+    draw = draw_header(canvas, draw, preset, rows, as_of)
 
-    # sidebar first (right), table header & rows on the left
-    draw_sidebar(
-        canvas,
-        draw,
-        preset["featured"],
-        rows,
-        x=1446,
-        top=234,
-        width=394,
-        featured_h=538,
-        snapshot_h=214,
+    top = attach_highlights(rows, preset["key"])
+
+    # 1位：左の大きなヒーローカード
+    draw_hero_card(canvas, top[0], 24, 172, 468, 880)
+
+    # 2位・3位・4位：上段（右へ行くほど小さく）
+    draw_wide_card(
+        canvas, top[1], 510, 172, 588, 354, 2,
+        thumb_w=314, thumb_h=177, number_size=88,
+        title_sizes=(36, 34, 32, 30, 28, 26, 24, 22),
     )
+    draw_wide_card(
+        canvas, top[2], 1114, 172, 448, 354, 3,
+        thumb_w=224, thumb_h=126, number_size=64,
+        title_sizes=(30, 28, 26, 24, 22, 20, 19, 18),
+    )
+    draw_fourth_card(canvas, top[3], 1578, 172, 318, 354)
+
+    # 5位〜10位：同じサイズのカード 3列×2段
+    grid_x, grid_y, grid_w, grid_h = 510, 542, 1386, 510
+    gap_x, gap_y = 14, 14
+    card_w = (grid_w - gap_x * 2) / 3
+    card_h = (grid_h - gap_y) / 2
+    max_perf = top[0]["performances"]
+    for idx in range(6):
+        row = top[4 + idx]
+        col, r = idx % 3, idx // 3
+        x = grid_x + col * (card_w + gap_x)
+        y = grid_y + r * (card_h + gap_y)
+        draw_small_card(canvas, row, x, y, card_w, card_h, max_perf)
+
     draw = ImageDraw.Draw(canvas)
-    draw_table_header(draw, pos)
-    draw_ranking_rows(canvas, draw, rows, pos)
-    draw = ImageDraw.Draw(canvas)
+    draw_footer(canvas, draw, preset, as_of)
 
-    # footer
-    draw_text(
-        draw,
-        64,
-        1052,
-        preset["footer_left"],
-        12.5,
-        hexc("#7c719d"),
-        weight="bold",
-        anchor="lm",
-        max_width=1250,
-        min_size=10,
-    )
-    draw_text(
-        draw,
-        1856,
-        1052,
-        f"集計時点: {as_of}",
-        12.5,
-        hexc("#7c719d"),
-        weight="bold",
-        anchor="rm",
-    )
-
-    # downsample for clean anti-aliasing
     final = canvas.resize((W, H), Image.Resampling.LANCZOS).convert("RGB")
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1432,45 +1182,34 @@ def render_ranking(output_path, preset, rows, as_of):
 
 
 def build_presets():
-    chip = lambda label, color, bg: {"label": label, "color": color, "bg": bg}
-    # featured video: 各ランキングのTOP10楽曲に紐づく歌唱動画のうち最多再生のもの
-    # （2026-12-31 時点の YouTube 再生数で選定）
-    overall_featured = {
-        "video_id": "ssvo2Umq0sc",
-        "title": "夜明けと蛍",
-        "subtitle": "小廻こま（cover） ／ n-buna",
-        "views": 3028065,
-    }
-    vocaloid_featured = {
-        "video_id": "nfc7qZJ4wPo",
-        "title": "【say the word on beat】リズムに合わせてボカロを歌ってみた！？",
-        "subtitle": "小廻こま ／ ヒバナ を含む動画",
-        "views": 7779022,
-    }
     return {
         "overall": {
+            "key": "overall",
             "input": BASE_DIR / "output" / "ranking_overall.csv",
             "output_name": "ranking_top10.png",
-            "title_accent": "歌唱楽曲",
-            "chips": [
-                chip("タレント12チャンネル対象", PINK, PINK_SOFT),
-                chip("2026.01.01 – 12.30", BLUE, BLUE_SOFT),
-                chip("抽出信頼度 0.5 以上", MINT, MINT_SOFT),
-            ],
-            "footer_left": "集計条件: タレント12チャンネル・抽出信頼度0.5以上・クイズ動画除外 ／ 出典: YouTube・note・うたわくポータル",
-            "featured": overall_featured,
+            "subtitle_mid": "1番歌われた曲",
+            "category_top": "総合ランキング",
+            "category_bottom": "TOP 10",
+            "category_gradient": ((255, 111, 165), (143, 123, 240)),
+            "members": 12,
+            "footer_left": (
+                "集計条件: タレント12チャンネル・抽出信頼度0.5以上・クイズ/テスト動画除外"
+                " ｜ サムネイル: 各曲の歌唱動画のうち最多再生のもの ｜ 出典: YouTube・note・うたわくポータル"
+            ),
         },
         "vocaloid": {
+            "key": "vocaloid",
             "input": BASE_DIR / "output" / "ranking_vocaloid.csv",
             "output_name": "ranking_vocaloid_top10.png",
-            "title_accent": "ボカロ曲",
-            "chips": [
-                chip("ボカロ曲部門", LEMON, LEMON_SOFT),
-                chip("タレント12チャンネル対象", PINK, PINK_SOFT),
-                chip("2026.01.01 – 12.30", BLUE, BLUE_SOFT),
-            ],
-            "footer_left": "集計条件: タレント12チャンネル・ボカロ曲（is_vocaloid=1）・抽出信頼度0.5以上 ／ 出典: YouTube・note・うたわくポータル",
-            "featured": vocaloid_featured,
+            "subtitle_mid": "1番歌われたボカロ曲",
+            "category_top": "ボカロ曲",
+            "category_bottom": "TOP 10",
+            "category_gradient": ((63, 166, 232), (64, 190, 150)),
+            "members": 12,
+            "footer_left": (
+                "集計条件: タレント12チャンネル・ボカロ曲（is_vocaloid=1）・抽出信頼度0.5以上"
+                " ｜ サムネイル: 各曲の歌唱動画のうち最多再生のもの ｜ 出典: YouTube・note・うたわくポータル"
+            ),
         },
     }
 
@@ -1505,3 +1244,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
