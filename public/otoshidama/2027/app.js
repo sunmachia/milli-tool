@@ -2,6 +2,7 @@
   "use strict";
 
   var STORAGE_KEY = "sunsun_otoshidama_2027_v1";
+  var SOUND_KEY = "sunsun_otoshidama_2027_sound";
   var ALLOWED_AMOUNTS = [10, 50, 100];
   // 引換コードはコイン数ごとに固定（受取制限はMilli Orbisアカウント側で行う想定）
   var CODE_BY_AMOUNT = {
@@ -93,6 +94,7 @@
   var downloadBtn = document.getElementById("downloadBtn");
   var shareBtn = document.getElementById("shareBtn");
   var sheetStatus = document.getElementById("sheetStatus");
+  var soundToggle = document.getElementById("soundToggle");
 
   var currentRecord = null;
   var isOpening = false;
@@ -100,6 +102,8 @@
   var previewUrl = null;
   var shareFile = null;
   var lastFocused = null;
+  var audioCtx = null;
+  var soundEnabled = true;
 
   function randomInt(max) {
     if (window.crypto && window.crypto.getRandomValues) {
@@ -199,6 +203,73 @@
     } catch (error) {
       /* unsupported */
     }
+  }
+
+  /* ---------- Sound effects ---------- */
+
+  var OPEN_NOTES = [
+    { freq: 523.25, at: 0, dur: 0.28 },
+    { freq: 659.25, at: 0.12, dur: 0.3 },
+    { freq: 783.99, at: 0.24, dur: 0.34 },
+    { freq: 1046.5, at: 0.4, dur: 0.6 }
+  ];
+  var RESULT_NOTES = [
+    { freq: 1318.51, at: 0, dur: 0.42 },
+    { freq: 1567.98, at: 0.08, dur: 0.5 }
+  ];
+
+  function loadSoundPref() {
+    try {
+      return window.localStorage.getItem(SOUND_KEY) !== "0";
+    } catch (error) {
+      return true;
+    }
+  }
+
+  function updateSoundToggle() {
+    if (!soundToggle) return;
+    soundToggle.textContent = soundEnabled ? "♪ 効果音 ON" : "♪ 効果音 OFF";
+    soundToggle.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+  }
+
+  function getAudioContext() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended" && audioCtx.resume) {
+        audioCtx.resume().catch(function () {});
+      }
+      return audioCtx;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function playChime(notes, type, volume) {
+    if (!soundEnabled) return;
+    var ctx = getAudioContext();
+    if (!ctx) return;
+    var base = ctx.currentTime + 0.01;
+    notes.forEach(function (note) {
+      try {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        var start = base + note.at;
+        var end = start + note.dur;
+        osc.type = type;
+        osc.frequency.setValueAtTime(note.freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(volume, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(end + 0.03);
+      } catch (error) {
+        /* ignore audio failure */
+      }
+    });
   }
 
   /* ---------- Opening confetti ---------- */
@@ -316,7 +387,7 @@
     }
   }
 
-  function renderRecord(record, storageFailed) {
+  function renderRecord(record, storageFailed, withSound) {
     var message = MESSAGES[record.messageIndex];
 
     amountEl.textContent = String(record.amount);
@@ -331,17 +402,19 @@
     resultScreen.focus({ preventScroll: true });
     window.scrollTo(0, 0);
     haptic(12);
+    if (withSound) playChime(RESULT_NOTES, "sine", 0.035);
   }
 
   function startOpening() {
     if (isOpening) return;
     if (currentRecord) {
-      renderRecord(currentRecord, false);
+      renderRecord(currentRecord, false, false);
       return;
     }
 
     isOpening = true;
     haptic([14, 45, 22]);
+    playChime(OPEN_NOTES, "triangle", 0.05);
     var record = createRecord();
     currentRecord = record;
     var stored = storageSet(JSON.stringify(record));
@@ -354,7 +427,7 @@
     var reduced = prefersReducedMotion();
     var delay = reduced ? 120 : 1550;
     window.setTimeout(function () {
-      renderRecord(record, !stored);
+      renderRecord(record, !stored, true);
       if (!reduced) {
         burstConfetti(document.querySelector(".result-coin"), 34);
       }
@@ -693,8 +766,8 @@
     });
 
     // Code card
-    var codeY = 1018;
-    var codeH = 166;
+    var codeY = 1010;
+    var codeH = 160;
     roundRect(ctx, cardX, codeY, cardW, codeH, 24);
     ctx.fillStyle = "#f3e8d2";
     ctx.fill();
@@ -707,23 +780,26 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#8a6b3d";
     ctx.font = "700 21px " + sans;
-    ctx.fillText("YOUR REDEMPTION CODE", W / 2, codeY + 40);
+    ctx.fillText("YOUR REDEMPTION CODE", W / 2, codeY + 38);
 
     ctx.fillStyle = "#4b2c17";
     ctx.font = "700 52px " + mono;
-    ctx.fillText(record.code, W / 2, codeY + 104);
+    ctx.fillText(record.code, W / 2, codeY + 98);
 
     ctx.fillStyle = "#8a7864";
     ctx.font = "600 21px " + sans;
-    ctx.fillText("発行日 " + formatIssuedDate(record.issuedAt), W / 2, codeY + 142);
+    ctx.fillText("発行日 " + formatIssuedDate(record.issuedAt), W / 2, codeY + 136);
 
     // Footer
     ctx.fillStyle = "#6f5a47";
-    ctx.font = "600 24px " + sans;
-    ctx.fillText("Milli Coinは後日引換予定です。現在はまだ引き換えできません。", W / 2, 1240);
+    ctx.font = "600 23px " + sans;
+    ctx.fillText("Milli Coinは後日引換予定です。現在はまだ引き換えできません。", W / 2, 1212);
     ctx.fillStyle = "#8a7864";
     ctx.font = "400 21px " + sans;
-    ctx.fillText("引換コードは大切に保管してください。", W / 2, 1278);
+    ctx.fillText("引換コードは大切に保管してください。", W / 2, 1248);
+    ctx.fillStyle = "#8a6b3d";
+    ctx.font = "700 19px " + sans;
+    ctx.fillText("2027 未年 ・ @SunSunmachi", W / 2, 1284);
 
     return canvas;
   }
@@ -869,6 +945,24 @@
     });
   }
 
+  soundEnabled = loadSoundPref();
+  updateSoundToggle();
+  if (soundToggle) {
+    soundToggle.addEventListener("click", function () {
+      soundEnabled = !soundEnabled;
+      try {
+        window.localStorage.setItem(SOUND_KEY, soundEnabled ? "1" : "0");
+      } catch (error) {
+        /* ignore storage failure */
+      }
+      updateSoundToggle();
+      haptic(6);
+      if (soundEnabled) {
+        playChime([{ freq: 880, at: 0, dur: 0.12 }], "sine", 0.03);
+      }
+    });
+  }
+
   openBtn.addEventListener("click", startOpening);
   envelopeStage.addEventListener("click", startOpening);
   copyBtn.addEventListener("click", copyCode);
@@ -890,6 +984,6 @@
   var savedRecord = loadRecord();
   if (savedRecord) {
     currentRecord = savedRecord;
-    renderRecord(savedRecord, false);
+    renderRecord(savedRecord, false, false);
   }
 })();

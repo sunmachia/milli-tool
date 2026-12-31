@@ -1094,3 +1094,121 @@ body.sheet-open {
     max-height: 50svh;
   }
 }
+
+/* ---------- Sender / sound toggle / Q&A ---------- */
+
+.sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin-top: 10px;
+  padding: 6px 14px;
+  border: 1px solid rgba(142, 23, 37, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.65);
+  color: #7d2a2f;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sound-toggle[aria-pressed="false"] {
+  color: #8a7864;
+  background: rgba(255, 253, 247, 0.38);
+}
+
+.sound-toggle:focus-visible {
+  outline: 3px solid rgba(142, 23, 37, 0.4);
+  outline-offset: 2px;
+}
+
+.sender {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(226, 201, 154, 0.85);
+  border-radius: 16px;
+  background: rgba(255, 248, 233, 0.7);
+  text-align: left;
+}
+
+.sender-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e6c477;
+  box-shadow: 0 3px 10px rgba(95, 48, 28, 0.18);
+  background: #f3ead7;
+}
+
+.sender-body {
+  min-width: 0;
+}
+
+.sender-name {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--red);
+}
+
+.sender-name span {
+  margin-left: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #9a7a4c;
+}
+
+.sender-message {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.qa {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.qa-item {
+  padding: 10px 12px;
+  border: 1px solid rgba(226, 201, 154, 0.6);
+  border-radius: 12px;
+  background: rgba(255, 248, 233, 0.85);
+}
+
+.qa dt {
+  margin: 0 0 3px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--red);
+}
+
+.qa dt::before {
+  content: "Q. ";
+  color: #b8873a;
+}
+
+.qa dd {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.75;
+  color: var(--ink-soft);
+}
+
+.qa dd strong {
+  color: var(--red);
+}
