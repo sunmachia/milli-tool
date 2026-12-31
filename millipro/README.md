@@ -39,6 +39,7 @@ python import_review.py data/manual_review/第一回.xlsx          # 手動確�
 python import_review.py data/manual_review/第一回.xlsx --apply  # 手動確認の判定をDBへ反映
 python report.py      # output/ranking.md とCSVを出力
 python review.py      # 手動確認リストとチェックシートを出力
+python make_ranking_image.py  # 発表用 TOP 10 画像（総合・ボカロ）を output/ に出力
 ```
 
 ## 手動確認チェックシートの取り込み
@@ -79,6 +80,7 @@ python review.py      # 手動確認リストとチェックシートを出力
 - `ranking_overall.csv` / `ranking_vocaloid.csv` / `ranking_short_vocaloid.csv` / `ranking_official.csv` / `ranking_by_member.csv`
 - `manual_review.md` / `manual_review.csv`：手動確認リスト（優先度・カテゴリ別）
 - `manual_review_checklist.md` / `manual_review_checklist.csv`：チェック欄・判定・メモ欄つきチェックシート
+- `ranking_top10.png` / `ranking_vocaloid_top10.png`：発表用 TOP 10 画像（1920×1080、`make_ranking_image.py --preset overall|vocaloid|all` で生成）
 
 ## 補足
 
