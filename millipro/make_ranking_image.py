@@ -6,7 +6,8 @@ ORBISTA の OGP を参考にした明るいパステル×ポップなデザイ�
 
 - 1位は大きく、2位→3位→4位→5位以降の順にカードサイズを段階的に縮小
 - 5位〜10位は同じサイズのカード（3列×2段）
-- 各曲カードに、その曲の歌唱動画のうち最多再生の動画のサムネイルを掲載
+- 各曲カードに、その曲の歌唱動画のうち最多再生の横動画（Shortを除く）のサムネイルを掲載
+- ツリー投稿用に、採用動画のタイムスタンプ付きリンク一覧（Markdown）も出力
 
 Pillow で2倍サイズに描画してから縮小し、文字や角丸を滑らかにしている。
 フォント（M PLUS Rounded 1c）とサムネイルは初回のみネットワークから取得し、
@@ -733,31 +734,34 @@ def paste_thumbnail(canvas, video_id, x, y, w, h, radius=14, views=None, play_ba
 # ---------------------------------------------------------------------------
 # data
 # ---------------------------------------------------------------------------
-# 各曲の歌唱動画のうち YouTube 再生数が最多の動画（2026-12-31 時点）
+# 各曲の歌唱動画のうち YouTube 再生数が最多の横動画（Short除外、2026-12-31 時点）。
+# 値は (video_id, 再生数, 再生開始秒, リンク一覧用のメモ)。
+# 横動画のカバーがない曲は、その曲を歌っている横動画（歌枠・初配信・3Dお披露目など）から選定。
+# 両ランキングの上位10曲（重複曲は同じ動画）で15動画すべて別動画になるよう調整している。
 HIGHLIGHTS = {
     "overall": {
-        "夜明けと蛍": ("ssvo2Umq0sc", 3028065),
-        "IRIS OUT": ("pYOI4d5ZUR0", 1890283),
-        "セレナーデ": ("a1BCSilcj0Y", 1078951),
-        "少女レイ": ("0AW5t8FAsfU", 605997),
-        "ロミオとシンデレラ": ("MxrnywtLkR0", 809212),
-        "ワールドイズマイン": ("OlLjJXMAYoc", 1055769),
-        "天ノ弱": ("CKR3963Qo6U", 1759251),
-        "スピカ": ("zZtNgwfmhWA", 1586687),
-        "プロポーズ": ("MKY_LrGogko", 873066),
-        "怪獣の花唄": ("cphW85uNiuI", 777864),
+        "夜明けと蛍": ("ssvo2Umq0sc", 3028065, None, "小廻こま / カバー動画"),
+        "IRIS OUT": ("pb4bJ6x8oSg", 178421, 4041, "夕霧レイ / 初配信"),
+        "セレナーデ": ("dJoLignQRJI", 607612, None, "雨夜リズ / カバー動画"),
+        "少女レイ": ("N6iEdW5cpzk", 249159, 1056, "音ノ乃のの / 歌枠"),
+        "ロミオとシンデレラ": ("MxrnywtLkR0", 809212, None, "あくび・でもんすぺーど / カバー動画"),
+        "ワールドイズマイン": ("gFYHMAmcO8Q", 280183, None, "甘狼このみ / カバー動画"),
+        "天ノ弱": ("N1Kq4eA-LEc", 1469600, None, "海琳あおい / カバー動画"),
+        "スピカ": ("q3tEzgAzLso", 870674, None, "小廻こま / カバー動画"),
+        "プロポーズ": ("DD882w-CWFI", 173149, 4572, "音ノ乃のの / 歌枠"),
+        "怪獣の花唄": ("cphW85uNiuI", 777864, None, "夕霧レイ / カバー動画"),
     },
     "vocaloid": {
-        "夜明けと蛍": ("ssvo2Umq0sc", 3028065),
-        "少女レイ": ("0AW5t8FAsfU", 605997),
-        "ロミオとシンデレラ": ("MxrnywtLkR0", 809212),
-        "ワールドイズマイン": ("OlLjJXMAYoc", 1055769),
-        "天ノ弱": ("CKR3963Qo6U", 1759251),
-        "シャルル": ("14aMyqni4zQ", 1241098),
-        "ブリキノダンス": ("FWQfjhxket4", 2739301),
-        "アンノウン・マザーグース": ("Bp3Nvb35nDU", 2174080),
-        "ヒバナ": ("nfc7qZJ4wPo", 7779022),
-        "フォニイ": ("F_Can_Z69AM", 1321190),
+        "夜明けと蛍": ("ssvo2Umq0sc", 3028065, None, "小廻こま / カバー動画"),
+        "少女レイ": ("N6iEdW5cpzk", 249159, 1056, "音ノ乃のの / 歌枠"),
+        "ロミオとシンデレラ": ("MxrnywtLkR0", 809212, None, "あくび・でもんすぺーど / カバー動画"),
+        "ワールドイズマイン": ("gFYHMAmcO8Q", 280183, None, "甘狼このみ / カバー動画"),
+        "天ノ弱": ("N1Kq4eA-LEc", 1469600, None, "海琳あおい / カバー動画"),
+        "シャルル": ("AInQgd85za4", 143207, 3039, "音ノ瀬らこ / 歌枠"),
+        "ブリキノダンス": ("n352wHV8CgM", 215300, 1321, "音ノ乃のの / 歌枠"),
+        "アンノウン・マザーグース": ("WjtcVv76D4s", 163574, 174, "眠雲ツクリ / 3Dお披露目配信"),
+        "ヒバナ": ("hWBXe9Kz740", 113078, 1995, "音ノ乃のの / 歌枠"),
+        "フォニイ": ("4QLgCAymgI0", 156381, 3045, "海琳あおい / 初配信"),
     },
 }
 
@@ -779,10 +783,44 @@ def attach_highlights(rows, preset_key):
     for row in top:
         if row["song"] not in mapping:
             raise RuntimeError(
-                f"曲「{row['song']}」の最多再生動画が HIGHLIGHTS[{preset_key!r}] にありません。"
+                f"曲「{row['song']}」の再生数最多動画が HIGHLIGHTS[{preset_key!r}] にありません。"
             )
-        row["video_id"], row["views"] = mapping[row["song"]]
+        video_id, views, start_sec, note = mapping[row["song"]]
+        row["video_id"] = video_id
+        row["views"] = views
+        row["start_sec"] = start_sec
+        row["video_note"] = note
     return top
+
+
+def format_timestamp(seconds):
+    h, rem = divmod(int(seconds), 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}"
+
+
+def write_links_file(output_path, preset, rows, as_of):
+    top = attach_highlights(rows, preset["key"])
+    lines = [
+        f"# ミリプロ人気曲ランキング {preset['links_title']}",
+        "",
+        f"- 集計時点: {as_of}",
+        "- 動画はすべて横動画（Short除外）。時間付きリンクは該当曲の歌唱開始位置です。",
+        "",
+    ]
+    for row in top:
+        ts = f"（{format_timestamp(row['start_sec'])}〜）" if row["start_sec"] is not None else ""
+        url = f"https://youtu.be/{row['video_id']}"
+        if row["start_sec"] is not None:
+            url += f"?t={row['start_sec']}"
+        lines.append(
+            f"- **{row['rank']}位 {row['song']} / {row['artist']}** — {row['video_note']}{ts}"
+        )
+        lines.append(f"  {url}")
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return output_path
 
 
 def read_as_of():
@@ -1187,6 +1225,8 @@ def build_presets():
             "key": "overall",
             "input": BASE_DIR / "output" / "ranking_overall.csv",
             "output_name": "ranking_top10.png",
+            "links_name": "ranking_top10_links.md",
+            "links_title": "総合 TOP10 動画リンク",
             "subtitle_mid": "1番歌われた曲",
             "category_top": "総合ランキング",
             "category_bottom": "TOP 10",
@@ -1194,13 +1234,16 @@ def build_presets():
             "members": 12,
             "footer_left": (
                 "集計条件: タレント12チャンネル・抽出信頼度0.5以上・クイズ/テスト動画除外"
-                " ｜ サムネイル: 各曲の歌唱動画のうち最多再生のもの ｜ 出典: YouTube・note・うたわくポータル"
+                " ｜ サムネイル: 各曲の歌唱動画から最多再生の横動画（Short除外・重複なし）"
+                " ｜ 出典: YouTube・note・うたわくポータル"
             ),
         },
         "vocaloid": {
             "key": "vocaloid",
             "input": BASE_DIR / "output" / "ranking_vocaloid.csv",
             "output_name": "ranking_vocaloid_top10.png",
+            "links_name": "ranking_vocaloid_top10_links.md",
+            "links_title": "ボカロ曲 TOP10 動画リンク",
             "subtitle_mid": "1番歌われたボカロ曲",
             "category_top": "ボカロ曲",
             "category_bottom": "TOP 10",
@@ -1208,7 +1251,8 @@ def build_presets():
             "members": 12,
             "footer_left": (
                 "集計条件: タレント12チャンネル・ボカロ曲（is_vocaloid=1）・抽出信頼度0.5以上"
-                " ｜ サムネイル: 各曲の歌唱動画のうち最多再生のもの ｜ 出典: YouTube・note・うたわくポータル"
+                " ｜ サムネイル: 各曲の歌唱動画から最多再生の横動画（Short除外・重複なし）"
+                " ｜ 出典: YouTube・note・うたわくポータル"
             ),
         },
     }
@@ -1240,6 +1284,9 @@ def main():
         out_path = Path(args.out_dir) / preset["output_name"]
         render_ranking(out_path, preset, rows, as_of)
         print(f"出力完了: {out_path} ({min(10, len(rows))}件)")
+        links_path = Path(args.out_dir) / preset["links_name"]
+        write_links_file(links_path, preset, rows, as_of)
+        print(f"リンク一覧: {links_path}")
 
 
 if __name__ == "__main__":

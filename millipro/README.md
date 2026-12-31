@@ -80,7 +80,8 @@ python make_ranking_image.py  # 発表用 TOP 10 画像（総合・ボカロ）�
 - `ranking_overall.csv` / `ranking_vocaloid.csv` / `ranking_short_vocaloid.csv` / `ranking_official.csv` / `ranking_by_member.csv`
 - `manual_review.md` / `manual_review.csv`：手動確認リスト（優先度・カテゴリ別）
 - `manual_review_checklist.md` / `manual_review_checklist.csv`：チェック欄・判定・メモ欄つきチェックシート
-- `ranking_top10.png` / `ranking_vocaloid_top10.png`：発表用 TOP 10 画像（1920×1080、`make_ranking_image.py --preset overall|vocaloid|all` で生成）。各ランキングのTOP10楽曲それぞれについて、紐づく歌唱動画のうち最多再生のものをサムネイル付きで掲載する（1位が最大、2位→4位と段階的に縮小、5位〜10位は同サイズ）
+- `ranking_top10.png` / `ranking_vocaloid_top10.png`：発表用 TOP 10 画像（1920×1080、`make_ranking_image.py --preset overall|vocaloid|all` で生成）。各ランキングのTOP10楽曲それぞれについて、紐づく歌唱動画のうち最多再生の横動画（Shortを除く）をサムネイル付きで掲載する（1位が最大、2位→4位と段階的に縮小、5位〜10位は同サイズ）。横動画のカバーがない曲は、その曲を歌っている横動画（歌枠・初配信・3Dお披露目配信など）から選定し、両ランキングの15曲すべてで別動画になるよう調整している
+- `ranking_top10_links.md` / `ranking_vocaloid_top10_links.md`：画像と同時に出力するツリー投稿用の動画リンク一覧（該当曲の歌唱開始タイムスタンプ付き）
 - 画像生成の初回実行時は、表示用フォント（M PLUS Rounded 1c）と YouTube サムネイルを取得して `output/.cache/` にキャッシュする（ネットワーク接続が必要）
 
 ## 補足
