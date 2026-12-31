@@ -19,12 +19,13 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  color-scheme: light;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  min-height: 100dvh;
+  min-height: 100svh;
   color: var(--ink);
   font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
   background:
@@ -34,8 +35,11 @@ body {
   flex-direction: column;
   align-items: center;
   padding: 28px 16px 20px;
+  padding: max(28px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
   position: relative;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .bg-deco {
@@ -178,7 +182,8 @@ body {
   }
 }
 
-.hidden {
+.hidden,
+[hidden] {
   display: none !important;
 }
 
@@ -197,6 +202,35 @@ body {
 .envelope-stage {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.envelope-stage::before {
+  content: "";
+  position: absolute;
+  inset: 8px 6px 0;
+  background: radial-gradient(circle at 50% 58%, rgba(230, 196, 119, 0.55), rgba(230, 196, 119, 0) 68%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+body.sheet-open {
+  overflow: hidden;
+}
+
+.envelope {
+  z-index: 1;
+}
+
+.fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 50;
 }
 
 /* ---------- Envelope ---------- */
@@ -427,6 +461,10 @@ body {
 
 .btn {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
   border: 0;
   border-radius: 999px;
   padding: 15px 30px;
@@ -436,7 +474,12 @@ body {
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0.03em;
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
   transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -791,5 +834,286 @@ body {
 
   .envelope {
     animation: none;
+  }
+}
+
+/* ---------- Collectible card ---------- */
+
+.collect-card {
+  position: relative;
+  margin: 0 -2px 4px;
+  padding: 26px 14px 18px;
+  border: 2px solid transparent;
+  border-radius: 22px;
+  background:
+    linear-gradient(180deg, rgba(255, 253, 247, 0.98), rgba(255, 248, 233, 0.98)) padding-box,
+    linear-gradient(135deg, #f4dfa6 0%, #c18b35 30%, #f8e9be 55%, #b9822c 80%, #f0d698 100%) border-box;
+  box-shadow:
+    0 12px 30px rgba(125, 78, 25, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+}
+
+.collect-card::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(201, 158, 79, 0.45);
+  border-radius: 15px;
+  pointer-events: none;
+}
+
+.collect-card::after {
+  content: "";
+  position: absolute;
+  top: -60%;
+  left: -120%;
+  width: 70%;
+  height: 220%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0));
+  transform: rotate(12deg);
+  animation: card-shine 5.5s 0.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes card-shine {
+  0%, 62% { left: -120%; }
+  100% { left: 160%; }
+}
+
+.card-label {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  margin-bottom: 2px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f6e2ab, #d9b16a);
+  color: #6b4a1b;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.collect-card .result-head,
+.collect-card .message-card,
+.collect-card .code-card {
+  position: relative;
+  z-index: 1;
+}
+
+.collect-card .result-head {
+  animation: item-rise 0.6s 0.05s ease both;
+}
+
+.collect-card .message-card {
+  animation: item-rise 0.6s 0.14s ease both;
+}
+
+.collect-card .code-card {
+  animation: item-rise 0.6s 0.23s ease both;
+}
+
+@keyframes item-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.result-coin {
+  position: relative;
+}
+
+.result-coin::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 172, 94, 0.55);
+  animation: coin-ring 2.8s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes coin-ring {
+  0% { transform: scale(0.88); opacity: 0.8; }
+  70% { transform: scale(1.22); opacity: 0; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+.message-card.is-joke {
+  background: linear-gradient(180deg, #fffaf0, #fdf0d6);
+}
+
+.message-card.is-joke::before {
+  background: linear-gradient(90deg, #c48b2f, #f1d38b, #c48b2f);
+}
+
+.result-head .eyebrow {
+  margin-top: 4px;
+}
+
+.about {
+  animation: item-rise 0.6s 0.32s ease both;
+}
+
+/* ---------- Image sheet ---------- */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgba(45, 20, 14, 0.62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: backdrop-in 0.22s ease both;
+  overscroll-behavior: contain;
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.sheet {
+  width: min(100%, 440px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100svh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 14px 14px 16px;
+  border: 1px solid #e2c99a;
+  border-radius: 24px;
+  background: #fffdf7;
+  box-shadow: 0 22px 60px rgba(45, 20, 14, 0.35);
+  animation: sheet-up 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(26px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  font-size: 1.05rem;
+  color: var(--red);
+  letter-spacing: 0.04em;
+}
+
+.sheet-close {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #f3ead7;
+  color: var(--red);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sheet-close:focus-visible {
+  outline: 3px solid rgba(142, 23, 37, 0.45);
+  outline-offset: 2px;
+}
+
+.sheet-preview {
+  margin-top: 8px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #e2c99a;
+  background: #f3ead7;
+  box-shadow: 0 10px 24px rgba(95, 48, 28, 0.15);
+  text-align: center;
+}
+
+.sheet-preview img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 54vh;
+  max-height: 54svh;
+  margin: 0 auto;
+  -webkit-touch-callout: default;
+  touch-action: pan-y pinch-zoom;
+}
+
+.sheet-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: #8a7864;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.sheet-actions .btn {
+  margin-top: 0;
+  flex: 1 1 140px;
+  min-height: 46px;
+  padding: 12px 16px;
+  font-size: 0.9rem;
+}
+
+.sheet .status {
+  margin-bottom: 0;
+}
+
+@media (min-width: 600px) {
+  .sheet-backdrop {
+    align-items: center;
+  }
+
+  .sheet-preview img {
+    max-height: 60vh;
+  }
+}
+
+@media (max-width: 420px) {
+  body {
+    padding: max(20px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .collect-card {
+    padding: 22px 10px 14px;
+    border-radius: 20px;
+  }
+
+  .sheet {
+    border-radius: 22px;
+    padding: 12px 12px 14px;
+  }
+
+  .sheet-preview img {
+    max-height: 50svh;
   }
 }

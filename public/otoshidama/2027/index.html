@@ -6,6 +6,11 @@
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#8e1725">
+  <meta name="color-scheme" content="light">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="お年玉 2027">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>すんすん新春お年玉 2027 | Milli Coin</title>
   <meta name="description" content="すんすんから届いた2027年のお年玉。Milli Coinと新年のメッセージを受け取ろう。">
   <meta property="og:type" content="website">
@@ -61,33 +66,36 @@
     </section>
 
     <section class="panel screen hidden" id="screen-result" aria-labelledby="message-title" tabindex="-1">
-      <div class="result-head">
-        <p class="eyebrow">CONGRATULATIONS</p>
-        <div class="result-coin" aria-hidden="true">
-          <span>M</span>
+      <div class="collect-card">
+        <span class="card-label">MILLI COIN CARD 2027</span>
+        <div class="result-head">
+          <p class="eyebrow">CONGRATULATIONS</p>
+          <div class="result-coin" aria-hidden="true">
+            <span>M</span>
+          </div>
+          <p class="result-label">あなたの Milli Coin</p>
+          <p class="amount"><span id="amount">50</span><small>Milli Coin</small></p>
         </div>
-        <p class="result-label">あなたの Milli Coin</p>
-        <p class="amount"><span id="amount">50</span><small>Milli Coin</small></p>
-      </div>
 
-      <div class="message-card">
-        <div class="message-meta">
-          <span id="messageNo">MESSAGE 01</span>
-          <span class="message-tag" id="messageTag">真面目</span>
+        <div class="message-card" id="messageCard">
+          <div class="message-meta">
+            <span id="messageNo">MESSAGE 01</span>
+            <span class="message-tag" id="messageTag">真面目</span>
+          </div>
+          <h2 class="message-title" id="messageTitle">感謝</h2>
+          <p class="message-body" id="messageBody"></p>
         </div>
-        <h2 class="message-title" id="messageTitle">感謝</h2>
-        <p class="message-body" id="messageBody"></p>
-      </div>
 
-      <div class="code-card">
-        <p class="code-label">YOUR REDEMPTION CODE</p>
-        <p class="code" id="code">MC27-XXXX-XXXX</p>
-        <div class="actions">
-          <button class="btn btn-primary btn-small" id="copyBtn" type="button">コードをコピー</button>
-          <button class="btn btn-secondary btn-small" id="saveBtn" type="button">画像で保存</button>
+        <div class="code-card">
+          <p class="code-label">YOUR REDEMPTION CODE</p>
+          <p class="code" id="code">MC27-COIN-0050</p>
+          <div class="actions">
+            <button class="btn btn-primary btn-small" id="copyBtn" type="button">コードをコピー</button>
+            <button class="btn btn-secondary btn-small" id="saveBtn" type="button">画像カードを保存</button>
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+          <p class="fineprint" id="storageNote" hidden>このブラウザに結果を保存できませんでした。コードと画像を必ず控えてください。</p>
         </div>
-        <p class="status" id="status" role="status" aria-live="polite"></p>
-        <p class="fineprint" id="storageNote" hidden>このブラウザに結果を保存できませんでした。コードと画像を必ず控えてください。</p>
       </div>
 
       <section class="about" aria-labelledby="about-title">
@@ -96,7 +104,7 @@
         <ul>
           <li>今回のMilli Coinは<strong>後日引換予定</strong>です。現在はまだ引き換えできません。</li>
           <li>引換コードは大切に保管してください。このページを再度開くと、同じ結果を確認できます。</li>
-          <li>結果は画像として保存することもできます。</li>
+          <li>結果は画像カードとして保存・共有することもできます。</li>
         </ul>
         <p class="fineprint">Milli Coinは現金・暗号資産ではありません。引換には引換コードが必要です。</p>
       </section>
@@ -110,6 +118,25 @@
     <p class="fineprint">このページはDMで届いた方限定の非公開ページです。URLの共有はご遠慮ください。</p>
   </footer>
 
+  <div class="sheet-backdrop hidden" id="imageSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 id="sheetTitle">画像カード</h2>
+        <button class="sheet-close" id="sheetClose" type="button" aria-label="閉じる">×</button>
+      </div>
+      <div class="sheet-preview">
+        <img id="cardPreview" alt="獲得したMilli Coinとメッセージの画像カード" width="1080" height="1350">
+      </div>
+      <p class="sheet-hint">スマホでは画像を長押しして保存できます。</p>
+      <div class="sheet-actions">
+        <a class="btn btn-primary btn-small" id="downloadBtn" href="#" download>ダウンロード</a>
+        <button class="btn btn-secondary btn-small" id="shareBtn" type="button" hidden>共有する</button>
+      </div>
+      <p class="status" id="sheetStatus" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <canvas class="fx-canvas" id="fxCanvas" aria-hidden="true"></canvas>
   <script src="./app.js"></script>
 </body>
 </html>

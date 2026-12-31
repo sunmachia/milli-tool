@@ -82,15 +82,26 @@
   var statusEl = document.getElementById("status");
   var storageNote = document.getElementById("storageNote");
   var amountEl = document.getElementById("amount");
+  var messageCard = document.getElementById("messageCard");
   var messageNoEl = document.getElementById("messageNo");
   var messageTagEl = document.getElementById("messageTag");
   var messageTitleEl = document.getElementById("messageTitle");
   var messageBodyEl = document.getElementById("messageBody");
   var codeEl = document.getElementById("code");
+  var fxCanvas = document.getElementById("fxCanvas");
+  var imageSheet = document.getElementById("imageSheet");
+  var sheetClose = document.getElementById("sheetClose");
+  var cardPreview = document.getElementById("cardPreview");
+  var downloadBtn = document.getElementById("downloadBtn");
+  var shareBtn = document.getElementById("shareBtn");
+  var sheetStatus = document.getElementById("sheetStatus");
 
   var currentRecord = null;
   var isOpening = false;
   var statusTimer = null;
+  var previewUrl = null;
+  var shareFile = null;
+  var lastFocused = null;
 
   function randomInt(max) {
     if (window.crypto && window.crypto.getRandomValues) {
@@ -184,6 +195,129 @@
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
+  function haptic(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (error) {
+      /* unsupported */
+    }
+  }
+
+  /* ---------- Opening confetti ---------- */
+
+  var fxParticles = [];
+  var fxFrame = null;
+  var fxDpr = 1;
+
+  function resizeFxCanvas() {
+    if (!fxCanvas) return;
+    fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxCanvas.width = Math.round(window.innerWidth * fxDpr);
+    fxCanvas.height = Math.round(window.innerHeight * fxDpr);
+  }
+
+  function drawFxFrame(timestamp) {
+    var ctx = fxCanvas.getContext("2d");
+    if (!ctx) return;
+    var dt = Math.min((timestamp - (drawFxFrame.last || timestamp)) / 1000, 0.05);
+    drawFxFrame.last = timestamp;
+
+    ctx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    var alive = 0;
+    fxParticles.forEach(function (p) {
+      p.vy += p.gravity * dt;
+      p.vx *= p.drag;
+      p.vy *= p.drag;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      p.age += dt;
+
+      if (p.age >= p.life || p.y > window.innerHeight + 40) return;
+      alive += 1;
+
+      var fadeStart = p.life - 0.45;
+      var alpha = p.age > fadeStart ? Math.max(0, 1 - (p.age - fadeStart) / 0.45) : 1;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+
+      if (p.kind === "coin") {
+        var squash = Math.abs(Math.cos(p.spin));
+        ctx.scale(Math.max(0.18, squash), 1);
+        var coinGrad = ctx.createLinearGradient(-p.size, -p.size, p.size, p.size);
+        coinGrad.addColorStop(0, "#fff3b8");
+        coinGrad.addColorStop(0.55, "#dca94e");
+        coinGrad.addColorStop(1, "#b17a25");
+        ctx.fillStyle = coinGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#8d601d";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 248, 220, 0.75)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size * 0.55, -p.size * 0.28, p.size * 1.1, p.size * 0.56);
+      }
+      ctx.restore();
+    });
+
+    if (alive > 0) {
+      fxFrame = window.requestAnimationFrame(drawFxFrame);
+    } else {
+      fxParticles = [];
+      fxFrame = null;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    }
+  }
+
+  function burstConfetti(originEl, count) {
+    if (!fxCanvas || prefersReducedMotion()) return;
+    var rect = originEl.getBoundingClientRect();
+    var originX = rect.left + rect.width / 2;
+    var originY = rect.top + rect.height / 2;
+    var colors = ["#b52b39", "#8e1725", "#e6c477", "#fff1c4", "#d3a04a"];
+
+    resizeFxCanvas();
+
+    for (var i = 0; i < count; i += 1) {
+      var angle = (-Math.PI / 2) + (Math.random() - 0.5) * Math.PI * 1.25;
+      var speed = 260 + Math.random() * 560;
+      var isCoin = Math.random() < 0.4;
+      fxParticles.push({
+        kind: isCoin ? "coin" : "confetti",
+        x: originX + (Math.random() - 0.5) * 50,
+        y: originY + (Math.random() - 0.5) * 24,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 120,
+        gravity: 900,
+        drag: 0.988,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 9,
+        spin: Math.random() * Math.PI * 2,
+        size: isCoin ? 7 + Math.random() * 8 : 7 + Math.random() * 9,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        age: 0,
+        life: 1.25 + Math.random() * 0.85
+      });
+    }
+
+    if (fxFrame === null) {
+      drawFxFrame.last = 0;
+      fxFrame = window.requestAnimationFrame(drawFxFrame);
+    }
+  }
+
   function renderRecord(record, storageFailed) {
     var message = MESSAGES[record.messageIndex];
 
@@ -193,6 +327,7 @@
     messageTagEl.classList.toggle("is-joke", message.tag === "ネタ");
     messageTitleEl.textContent = message.title;
     messageBodyEl.textContent = message.body;
+    messageCard.classList.toggle("is-joke", message.tag === "ネタ");
     codeEl.textContent = record.code;
     storageNote.hidden = !storageFailed;
 
@@ -200,6 +335,7 @@
     resultScreen.classList.remove("hidden");
     resultScreen.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+    haptic(12);
   }
 
   function startOpening() {
@@ -210,6 +346,7 @@
     }
 
     isOpening = true;
+    haptic([14, 45, 22]);
     var record = createRecord();
     currentRecord = record;
     var stored = storageSet(JSON.stringify(record));
@@ -217,10 +354,15 @@
     openBtn.disabled = true;
     openBtn.textContent = "開封中…";
     envelopeStage.classList.add("is-opening");
+    burstConfetti(document.getElementById("envelope"), 78);
 
-    var delay = prefersReducedMotion() ? 120 : 1550;
+    var reduced = prefersReducedMotion();
+    var delay = reduced ? 120 : 1550;
     window.setTimeout(function () {
       renderRecord(record, !stored);
+      if (!reduced) {
+        burstConfetti(document.querySelector(".result-coin"), 34);
+      }
       isOpening = false;
     }, delay);
   }
@@ -246,6 +388,7 @@
   function copyCode() {
     if (!currentRecord) return;
     var code = currentRecord.code;
+    haptic(8);
 
     function done(ok) {
       if (ok) {
@@ -316,10 +459,60 @@
     return y + "/" + m + "/" + d;
   }
 
+  function drawSeigaiha(ctx, W, H) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 228, 170, 0.16)";
+    ctx.lineWidth = 3;
+    var stepX = 88;
+    var stepY = 44;
+    for (var row = -1; row < Math.ceil(H / stepY) + 2; row += 1) {
+      var offset = row % 2 === 0 ? 0 : stepX / 2;
+      for (var col = -1; col < Math.ceil(W / stepX) + 2; col += 1) {
+        var cx = col * stepX + offset;
+        var cy = row * stepY + 30;
+        for (var r = 44; r >= 12; r -= 11) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, Math.PI, 0);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawDiamond(ctx, x, y, size, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = color;
+    ctx.fillRect(-size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+
+  function drawStar(ctx, x, y, outer, inner, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (var i = 0; i < 8; i += 1) {
+      var r = i % 2 === 0 ? outer : inner;
+      var a = -Math.PI / 2 + (i * Math.PI) / 4;
+      var px = x + Math.cos(a) * r;
+      var py = y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawCard(record) {
     var W = 1080;
     var H = 1350;
     var message = MESSAGES[record.messageIndex];
+    var isJoke = message.tag === "ネタ";
+    var accent = isJoke ? "#b07a22" : "#b52b39";
+    var accentDark = isJoke ? "#8b5c16" : "#8e1725";
     var canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
@@ -329,145 +522,193 @@
     var geo = 'Georgia, "Times New Roman", serif';
     var mono = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
 
-    // Background
+    // Deep red outer frame with seigaiha pattern
     var bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#fff8e8");
-    bg.addColorStop(0.55, "#f8ebd2");
-    bg.addColorStop(1, "#ecd3ae");
+    bg.addColorStop(0, "#a82030");
+    bg.addColorStop(0.5, "#8e1725");
+    bg.addColorStop(1, "#6c0f1b");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
+    drawSeigaiha(ctx, W, H);
 
-    // Decorative circles
+    // Cream card body
     ctx.save();
-    ctx.globalAlpha = 0.5;
-    var glow = ctx.createRadialGradient(90, 80, 10, 90, 80, 340);
-    glow.addColorStop(0, "rgba(255, 241, 196, 0.95)");
-    glow.addColorStop(1, "rgba(255, 241, 196, 0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(90, 80, 340, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.globalAlpha = 0.35;
-    var redGlow = ctx.createRadialGradient(1040, 1330, 20, 1040, 1330, 420);
-    redGlow.addColorStop(0, "rgba(181, 43, 57, 0.35)");
-    redGlow.addColorStop(1, "rgba(181, 43, 57, 0)");
-    ctx.fillStyle = redGlow;
-    ctx.beginPath();
-    ctx.arc(1040, 1330, 420, 0, Math.PI * 2);
+    ctx.shadowColor = "rgba(40, 10, 10, 0.45)";
+    ctx.shadowBlur = 38;
+    ctx.shadowOffsetY = 14;
+    roundRect(ctx, 36, 36, W - 72, H - 72, 44);
+    var paper = ctx.createLinearGradient(0, 36, 0, H - 36);
+    paper.addColorStop(0, "#fffdf7");
+    paper.addColorStop(0.62, "#fff8e9");
+    paper.addColorStop(1, "#f7e9d0");
+    ctx.fillStyle = paper;
     ctx.fill();
     ctx.restore();
 
-    // Frame
-    ctx.strokeStyle = "#d9b46c";
-    ctx.lineWidth = 4;
-    roundRect(ctx, 34, 34, W - 68, H - 68, 42);
+    roundRect(ctx, 36, 36, W - 72, H - 72, 44);
+    ctx.strokeStyle = "#e6c477";
+    ctx.lineWidth = 5;
     ctx.stroke();
-    ctx.strokeStyle = "rgba(181, 43, 57, 0.45)";
+
+    roundRect(ctx, 54, 54, W - 108, H - 108, 32);
+    ctx.strokeStyle = "rgba(181, 43, 57, 0.35)";
     ctx.lineWidth = 2;
-    roundRect(ctx, 48, 48, W - 96, H - 96, 32);
     ctx.stroke();
+
+    // Soft glow behind coin
+    var glow = ctx.createRadialGradient(W / 2, 190, 10, W / 2, 190, 250);
+    glow.addColorStop(0, "rgba(255, 236, 178, 0.95)");
+    glow.addColorStop(1, "rgba(255, 236, 178, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(W / 2, 190, 250, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Corner ornaments
+    [[94, 94], [W - 94, 94], [94, H - 94], [W - 94, H - 94]].forEach(function (p) {
+      drawDiamond(ctx, p[0], p[1], 16, "#c99b4a");
+      drawDiamond(ctx, p[0], p[1], 6, "#fff3c9");
+    });
+    drawStar(ctx, 150, 186, 14, 4, "#d9b46c");
+    drawStar(ctx, W - 150, 186, 14, 4, "#d9b46c");
 
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
 
     // Header
     ctx.fillStyle = "#8a6b3d";
-    ctx.font = '700 22px ' + sans;
-    ctx.fillText("A NEW YEAR GIFT FROM SUNSUN", W / 2, 108);
+    ctx.font = "700 21px " + sans;
+    ctx.fillText("A NEW YEAR GIFT FROM SUNSUN", W / 2, 116);
 
-    var coinY = 178;
-    var coinGrad = ctx.createLinearGradient(W / 2 - 48, coinY - 48, W / 2 + 48, coinY + 48);
+    var coinY = 190;
+    ctx.save();
+    ctx.shadowColor = "rgba(160, 105, 25, 0.45)";
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
+    var coinGrad = ctx.createLinearGradient(W / 2 - 52, coinY - 52, W / 2 + 52, coinY + 52);
     coinGrad.addColorStop(0, "#fff4c8");
     coinGrad.addColorStop(0.58, "#d9a548");
     coinGrad.addColorStop(1, "#b27a24");
     ctx.fillStyle = coinGrad;
     ctx.beginPath();
-    ctx.arc(W / 2, coinY, 48, 0, Math.PI * 2);
+    ctx.arc(W / 2, coinY, 52, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = "#8d601d";
     ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(W / 2, coinY, 52, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(255, 248, 220, 0.65)";
+    ctx.strokeStyle = "rgba(255, 248, 220, 0.7)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(W / 2, coinY, 38, 0, Math.PI * 2);
+    ctx.arc(W / 2, coinY, 41, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = "#6b4112";
-    ctx.font = "700 48px " + geo;
-    ctx.fillText("M", W / 2, coinY + 17);
+    ctx.font = "700 52px " + geo;
+    ctx.fillText("M", W / 2, coinY + 18);
 
     ctx.fillStyle = "#8e1725";
-    ctx.font = "700 76px " + geo;
-    ctx.fillText("Milli Coin", W / 2, 296);
+    ctx.font = "700 78px " + geo;
+    ctx.fillText("Milli Coin", W / 2, 326);
 
     ctx.fillStyle = "#5d4330";
     ctx.font = "600 34px " + serif;
-    ctx.fillText("すんすん新春お年玉 2027", W / 2, 354);
+    ctx.fillText("すんすん新春お年玉 2027", W / 2, 378);
 
-    // Divider
-    ctx.strokeStyle = "rgba(181, 43, 57, 0.35)";
+    ctx.strokeStyle = "rgba(142, 23, 37, 0.28)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(390, 382);
-    ctx.lineTo(690, 382);
+    ctx.moveTo(330, 406);
+    ctx.lineTo(500, 406);
+    ctx.moveTo(580, 406);
+    ctx.lineTo(750, 406);
     ctx.stroke();
+    drawDiamond(ctx, W / 2, 406, 14, "#c99b4a");
 
     // Amount
     ctx.fillStyle = "#8a6b3d";
-    ctx.font = "700 26px " + sans;
-    ctx.fillText("あなたの Milli Coin", W / 2, 432);
+    ctx.font = "700 25px " + sans;
+    ctx.fillText("あなたの Milli Coin", W / 2, 454);
 
-    ctx.fillStyle = "#b47a20";
-    ctx.font = "700 148px " + geo;
-    ctx.fillText(String(record.amount), W / 2, 566);
+    var amountGrad = ctx.createLinearGradient(0, 475, 0, 595);
+    amountGrad.addColorStop(0, "#d49a38");
+    amountGrad.addColorStop(0.55, "#b47a20");
+    amountGrad.addColorStop(1, "#8f5f14");
+    ctx.fillStyle = amountGrad;
+    ctx.font = "700 150px " + geo;
+    ctx.fillText(String(record.amount), W / 2, 592);
 
     ctx.fillStyle = "#80603a";
-    ctx.font = "700 24px " + sans;
-    ctx.fillText("M I L L I   C O I N", W / 2, 608);
+    ctx.font = "700 23px " + sans;
+    ctx.fillText("M I L L I   C O I N", W / 2, 628);
 
     // Message card
-    var cardX = 84;
-    var cardW = W - 168;
-    roundRect(ctx, cardX, 644, cardW, 384, 26);
-    ctx.fillStyle = "rgba(255, 252, 244, 0.92)";
+    var cardX = 92;
+    var cardY = 650;
+    var cardW = W - 184;
+    var cardH = 342;
+    ctx.save();
+    ctx.shadowColor = "rgba(120, 80, 30, 0.14)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    roundRect(ctx, cardX, cardY, cardW, cardH, 26);
+    ctx.fillStyle = isJoke ? "#fff8ea" : "#fffdf7";
     ctx.fill();
+    ctx.restore();
+    roundRect(ctx, cardX, cardY, cardW, cardH, 26);
     ctx.strokeStyle = "#e6d2a7";
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Accent bar
-    ctx.fillStyle = "#b52b39";
-    roundRect(ctx, cardX + 34, 644, 120, 6, 3);
+    ctx.fillStyle = accent;
+    roundRect(ctx, cardX + 28, cardY + 34, 8, 62, 4);
     ctx.fill();
 
-    var innerX = cardX + 38;
-    var innerW = cardW - 76;
+    // Seal
+    ctx.save();
+    ctx.fillStyle = accent;
+    roundRect(ctx, cardX + cardW - 92, cardY + 26, 58, 58, 12);
+    ctx.fill();
+    ctx.fillStyle = "#fff8ea";
+    ctx.font = "700 32px " + serif;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("寿", cardX + cardW - 63, cardY + 56);
+    ctx.restore();
+
+    var innerX = cardX + 56;
+    var innerW = cardW - 112;
 
     ctx.textAlign = "left";
     ctx.fillStyle = "#9a7a4c";
-    ctx.font = "700 22px " + sans;
-    ctx.fillText(message.no + " ／ " + (message.tag === "ネタ" ? "ちょっとふざけたメッセージ" : "真面目なメッセージ"), innerX, 700);
+    ctx.font = "700 21px " + sans;
+    ctx.fillText(
+      message.no + " ／ " + (isJoke ? "ちょっとふざけたメッセージ" : "真面目なメッセージ"),
+      innerX,
+      cardY + 56
+    );
 
-    ctx.fillStyle = "#8e1725";
+    ctx.fillStyle = accentDark;
     ctx.font = "700 42px " + serif;
-    ctx.fillText(message.title, innerX, 756);
+    ctx.fillText(message.title, innerX, cardY + 118);
 
     ctx.fillStyle = "#43322a";
-    ctx.font = "400 30px " + sans;
-    var bodyText = message.body.replace(/\n/g, "");
-    var lines = wrapText(ctx, bodyText, innerW);
-    var lineHeight = 44;
-    var bodyTop = 808;
-    lines.slice(0, 5).forEach(function (line, index) {
+    ctx.font = "400 28px " + sans;
+    var lines = wrapText(ctx, message.body.replace(/\n/g, ""), innerW);
+    var bodyTop = cardY + 170;
+    var lineHeight = 42;
+    lines.slice(0, 4).forEach(function (line, index) {
       ctx.fillText(line, innerX, bodyTop + index * lineHeight);
     });
 
     // Code card
-    roundRect(ctx, 84, 1052, W - 168, 176, 24);
+    var codeY = 1018;
+    var codeH = 166;
+    roundRect(ctx, cardX, codeY, cardW, codeH, 24);
     ctx.fillStyle = "#f3e8d2";
     ctx.fill();
-    ctx.strokeStyle = "#d3b374";
+    ctx.strokeStyle = "#c9a15b";
     ctx.lineWidth = 3;
     ctx.setLineDash([12, 8]);
     ctx.stroke();
@@ -475,24 +716,24 @@
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#8a6b3d";
-    ctx.font = "700 22px " + sans;
-    ctx.fillText("YOUR REDEMPTION CODE", W / 2, 1098);
+    ctx.font = "700 21px " + sans;
+    ctx.fillText("YOUR REDEMPTION CODE", W / 2, codeY + 40);
 
     ctx.fillStyle = "#4b2c17";
     ctx.font = "700 52px " + mono;
-    ctx.fillText(record.code, W / 2, 1166);
+    ctx.fillText(record.code, W / 2, codeY + 104);
 
     ctx.fillStyle = "#8a7864";
-    ctx.font = "600 22px " + sans;
-    ctx.fillText("発行日 " + formatIssuedDate(record.issuedAt), W / 2, 1204);
+    ctx.font = "600 21px " + sans;
+    ctx.fillText("発行日 " + formatIssuedDate(record.issuedAt), W / 2, codeY + 142);
 
     // Footer
     ctx.fillStyle = "#6f5a47";
-    ctx.font = "600 25px " + sans;
-    ctx.fillText("Milli Coinは後日引換予定です。現在はまだ引き換えできません。", W / 2, 1280);
+    ctx.font = "600 24px " + sans;
+    ctx.fillText("Milli Coinは後日引換予定です。現在はまだ引き換えできません。", W / 2, 1240);
     ctx.fillStyle = "#8a7864";
-    ctx.font = "400 22px " + sans;
-    ctx.fillText("引換コードは大切に保管してください。", W / 2, 1316);
+    ctx.font = "400 21px " + sans;
+    ctx.fillText("引換コードは大切に保管してください。", W / 2, 1278);
 
     return canvas;
   }
@@ -520,24 +761,87 @@
     return new Blob([array], { type: "image/png" });
   }
 
-  function triggerDownload(blob, filename) {
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(function () {
-      URL.revokeObjectURL(url);
-    }, 5000);
+  function prepareShareFile(blob, filename) {
+    shareFile = null;
+    shareBtn.hidden = true;
+    if (!navigator.share || !navigator.canShare || typeof File !== "function") return;
+    try {
+      var file = new File([blob], filename, { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) {
+        shareFile = file;
+        shareBtn.hidden = false;
+      }
+    } catch (error) {
+      shareFile = null;
+      shareBtn.hidden = true;
+    }
+  }
+
+  function openImageSheet(blob, filename) {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+    }
+    previewUrl = URL.createObjectURL(blob);
+    cardPreview.src = previewUrl;
+    downloadBtn.href = previewUrl;
+    downloadBtn.download = filename;
+    sheetStatus.textContent = "";
+    prepareShareFile(blob, filename);
+
+    lastFocused = document.activeElement;
+    imageSheet.classList.remove("hidden");
+    document.body.classList.add("sheet-open");
+    sheetClose.focus({ preventScroll: true });
+  }
+
+  function closeImageSheet() {
+    if (imageSheet.classList.contains("hidden")) return;
+    imageSheet.classList.add("hidden");
+    document.body.classList.remove("sheet-open");
+    cardPreview.removeAttribute("src");
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+    }
+    shareFile = null;
+    shareBtn.hidden = true;
+    sheetStatus.textContent = "";
+    if (lastFocused && typeof lastFocused.focus === "function") {
+      lastFocused.focus({ preventScroll: true });
+    }
+  }
+
+  function handleSheetKeydown(event) {
+    if (imageSheet.classList.contains("hidden")) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeImageSheet();
+      return;
+    }
+    if (event.key !== "Tab") return;
+
+    var focusable = Array.prototype.slice.call(
+      imageSheet.querySelectorAll("a[href], button:not([disabled]):not([hidden])")
+    );
+    if (!focusable.length) return;
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   function saveImage() {
     if (!currentRecord) return;
+    haptic(10);
     saveBtn.disabled = true;
-    showStatus("画像を作成しています…");
+    showStatus("画像カードを作成しています…");
 
     window.setTimeout(function () {
       try {
@@ -547,9 +851,9 @@
           return dataUrlToBlob(canvas.toDataURL("image/png"));
         });
         blobPromise.then(function (blob) {
-          triggerDownload(blob, filename);
           saveBtn.disabled = false;
-          showStatus("画像を保存しました。保存先をご確認ください。");
+          showStatus("");
+          openImageSheet(blob, filename);
         }).catch(function () {
           saveBtn.disabled = false;
           showStatus("画像を保存できませんでした。スクリーンショットで保存してください。");
@@ -558,13 +862,40 @@
         saveBtn.disabled = false;
         showStatus("画像を保存できませんでした。スクリーンショットで保存してください。");
       }
-    }, 40);
+    }, 30);
+  }
+
+  function shareImage() {
+    if (!shareFile) return;
+    haptic(8);
+    navigator.share({
+      files: [shareFile],
+      title: "すんすん新春お年玉 2027"
+    }).then(function () {
+      sheetStatus.textContent = "共有しました！";
+    }).catch(function (error) {
+      if (error && error.name === "AbortError") return;
+      sheetStatus.textContent = "共有できませんでした。画像を保存して送ってください。";
+    });
   }
 
   openBtn.addEventListener("click", startOpening);
   envelopeStage.addEventListener("click", startOpening);
   copyBtn.addEventListener("click", copyCode);
   saveBtn.addEventListener("click", saveImage);
+  sheetClose.addEventListener("click", closeImageSheet);
+  imageSheet.addEventListener("click", function (event) {
+    if (event.target === imageSheet) closeImageSheet();
+  });
+  document.addEventListener("keydown", handleSheetKeydown);
+  downloadBtn.addEventListener("click", function () {
+    haptic(8);
+    sheetStatus.textContent = "保存を開始しました。保存先をご確認ください。";
+  });
+  shareBtn.addEventListener("click", shareImage);
+  window.addEventListener("resize", function () {
+    if (fxFrame !== null) resizeFxCanvas();
+  });
 
   var savedRecord = loadRecord();
   if (savedRecord) {
