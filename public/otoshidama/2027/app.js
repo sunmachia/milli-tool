@@ -2,9 +2,13 @@
   "use strict";
 
   var STORAGE_KEY = "sunsun_otoshidama_2027_v1";
-  var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  var CODE_PATTERN = /^MC27-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
   var ALLOWED_AMOUNTS = [10, 50, 100];
+  // 引換コードはコイン数ごとに固定（受取制限はMilli Orbisアカウント側で行う想定）
+  var CODE_BY_AMOUNT = {
+    10: "MC27-COIN-0010",
+    50: "MC27-COIN-0050",
+    100: "MC27-COIN-0100"
+  };
 
   var MESSAGES = [
     {
@@ -109,14 +113,6 @@
     return 100;
   }
 
-  function makeCode() {
-    var body = "";
-    for (var i = 0; i < 8; i += 1) {
-      body += CODE_CHARS.charAt(randomInt(CODE_CHARS.length));
-    }
-    return "MC27-" + body.slice(0, 4) + "-" + body.slice(4);
-  }
-
   function storageGet() {
     try {
       return window.localStorage.getItem(STORAGE_KEY);
@@ -134,32 +130,42 @@
     }
   }
 
-  function isValidRecord(record) {
-    if (!record || typeof record !== "object") return false;
-    if (ALLOWED_AMOUNTS.indexOf(record.amount) === -1) return false;
-    if (typeof record.messageIndex !== "number" || record.messageIndex % 1 !== 0) return false;
-    if (record.messageIndex < 0 || record.messageIndex >= MESSAGES.length) return false;
-    if (typeof record.code !== "string" || !CODE_PATTERN.test(record.code)) return false;
-    if (typeof record.issuedAt !== "string" || isNaN(new Date(record.issuedAt).getTime())) return false;
-    return true;
+  function normalizeRecord(record) {
+    if (!record || typeof record !== "object") return null;
+    if (ALLOWED_AMOUNTS.indexOf(record.amount) === -1) return null;
+    if (typeof record.messageIndex !== "number" || record.messageIndex % 1 !== 0) return null;
+    if (record.messageIndex < 0 || record.messageIndex >= MESSAGES.length) return null;
+    if (typeof record.issuedAt !== "string" || isNaN(new Date(record.issuedAt).getTime())) return null;
+    return {
+      amount: record.amount,
+      messageIndex: record.messageIndex,
+      code: CODE_BY_AMOUNT[record.amount],
+      issuedAt: record.issuedAt
+    };
   }
 
   function loadRecord() {
     var raw = storageGet();
     if (!raw) return null;
     try {
-      var parsed = JSON.parse(raw);
-      return isValidRecord(parsed) ? parsed : null;
+      var record = normalizeRecord(JSON.parse(raw));
+      if (!record) return null;
+      // 旧ランダムコードで保存されていた場合も固定コードに移行する
+      if (raw !== JSON.stringify(record)) {
+        storageSet(JSON.stringify(record));
+      }
+      return record;
     } catch (error) {
       return null;
     }
   }
 
   function createRecord() {
+    var amount = pickAmount();
     return {
-      amount: pickAmount(),
+      amount: amount,
       messageIndex: randomInt(MESSAGES.length),
-      code: makeCode(),
+      code: CODE_BY_AMOUNT[amount],
       issuedAt: new Date().toISOString()
     };
   }
